@@ -31,6 +31,7 @@
 <h1 id="studentName">Fiche pédagogique</h1>
 <p class="lead" id="studentSub">Chargement des compétences depuis la base de démonstration…</p>
 <div class="summary" id="summary" hidden></div>
+<div class="class-tools"><button type="button" class="action" id="officialPdfButton">Fiche officielle PDF — aperçu</button><span id="pdfStatus" role="status" class="note" style="align-self:center"></span></div>
 <div class="tactile-heading">Suivi des compétences</div>
 <div class="tactile-muted" id="notice" role="status">Lecture en cours…</div>
 <div id="tableContainer" hidden>
@@ -68,6 +69,38 @@
   document.getElementById('studentName').textContent=s.first_name+' '+s.last_name;
   document.getElementById('studentSub').textContent=s.class_name+' · '+s.phase+' · '+(s.track==='ECO'?'Économie':'Normale');
   document.getElementById('backLink').href='demo-classe.html?class_id='+encodeURIComponent(s.class_id);
+  const pdfButton=document.getElementById('officialPdfButton');
+  const pdfStatus=document.getElementById('pdfStatus');
+  pdfButton.addEventListener('click',async()=>{
+   // Open a blank tab synchronously (before awaits) so Safari/iPad can show PDF.
+   const preview=window.open('about:blank','_blank');
+   pdfButton.disabled=true;pdfStatus.textContent='Préparation de la fiche officielle…';
+   try{
+    const [identityResponse,competencyResponse]=await Promise.all([
+     fetch('/api/demo-official-identity?student_id='+encodeURIComponent(studentId),{credentials:'same-origin',cache:'no-store'}),
+     fetch('/api/demo-student-competencies?student_id='+encodeURIComponent(studentId),{credentials:'same-origin',cache:'no-store'})
+    ]);
+    const identity=await identityResponse.json(),pedagogy=await competencyResponse.json();
+    if(!identityResponse.ok||!competencyResponse.ok||!identity.ok||!identity.fictional_only||
+      !pedagogy.ok||!pedagogy.fictional_only||pedagogy.student.id!==studentId||
+      identity.student.id!==studentId)throw Error('Données D1 non autorisées ou indisponibles.');
+    const {buildDemoOfficialPdf}=await import('./demo-official-pdf.mjs');
+    const pdf=await buildDemoOfficialPdf(identity.student,pedagogy.competencies,identity.school_year);
+    const url=URL.createObjectURL(pdf);
+    if(preview){preview.location.href=url;pdfStatus.textContent='Fiche officielle ouverte dans un nouvel onglet.';}
+    else{
+     const download=document.createElement('a');download.href=url;
+     download.download='TopMath_Fiche_Officielle_Demo_'+studentId+'.pdf';
+     document.body.append(download);download.click();download.remove();
+     pdfStatus.textContent='Fiche PDF téléchargée.';
+    }
+    // Keep blob URL available for the PDF viewer and manual download.
+    setTimeout(()=>URL.revokeObjectURL(url),120000);
+   }catch(error){
+    if(preview)preview.close();
+    pdfStatus.textContent='PDF impossible : '+String(error.message||error);
+   }finally{pdfButton.disabled=false;}
+  });
   if(!data.reference_ready){
    notice.textContent='Le référentiel des compétences n’est pas encore chargé dans la base de démonstration. La fiche de cet élève fonctionne, mais il faut initialiser les compétences avant d’afficher leur suivi.';
    return;
