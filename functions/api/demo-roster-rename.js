@@ -13,7 +13,7 @@ const forbidden=()=>jsonResponse({ok:false,error:'Modification interdite hors de
 function validName(value){
  if(typeof value!=='string')return false;
  const s=value.trim();
- return s.length>=2&&s.length<=60&&!/[<>\\x00-\\x1f\\x7f]/.test(s);
+ return s.length>=2&&s.length<=60&&!/[<>\x00-\x1f\x7f]/.test(s);
 }
 async function onlySyntheticRoster(DB){
  const [classes,students,years,enrollments]=await Promise.all([
