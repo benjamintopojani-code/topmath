@@ -19,7 +19,7 @@ export async function onRequestGet({env}){
    ok:true,source:'Cloudflare D1',fictional_only:true,
    classes:(result.results||[]).map(r=>({
     id:String(r.id),name:String(r.name),track:String(r.track),
-    phase:String(r.phase),student_count:Number(r.student_count)||0
+    phase:String(r.phase),student_count:Math.max(0,(Number(r.student_count)||0)-(archivedByClass.get(r.id)||0))
    }))
   },{headers});
  }catch(_error){
