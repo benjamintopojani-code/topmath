@@ -155,3 +155,23 @@ test('official PDF writer generates a four-page PDF structure without real data'
   assert.match(str,/startxref/);
   assert.match(str,/%%EOF$/);
 });
+
+
+test('Tech Premium uses large tactile navigation without separate student storage',()=>{
+  const classes=read('mes-classes.html');
+  const competences=read('competences-enseignant.html');
+  const css=read('topmath-legacy-bridge.css');
+  const bridge=read('topmath-legacy-bridge.js');
+  assert.match(classes,/id="classTiles"/);
+  assert.match(classes,/id="legacyTool" src="enseignant\.html"/);
+  assert.match(competences,/class="tactile-tile"/);
+  for(const name of ['evaluations-a-venir.html','gestion-competences-eleves.html','ouverture-competences.html','fiche-officielle-competences.html']){
+    assert(competences.includes('href="'+name+'"'),name);
+  }
+  assert.match(css,/min-height:146px/);
+  assert.match(css,/focus-visible/);
+  assert.match(css,/@media\(max-width:680px\)/);
+  assert.match(bridge,/querySelectorAll\('#classesGrid \[data-ped-class\]'\)/);
+  assert.match(bridge,/target\.click\(\)/);
+  assert.doesNotMatch(bridge,/localStorage\.(?:setItem|removeItem)/);
+});
