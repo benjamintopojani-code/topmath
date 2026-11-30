@@ -33,7 +33,12 @@
  <section class="manager-panel" aria-labelledby="classesHeading"><h2 id="classesHeading">Classes fictives</h2><div id="classList"></div></section>
  <section class="manager-panel" aria-labelledby="studentsHeading"><h2 id="studentsHeading">Élèves fictifs</h2><div id="studentList"></div></section>
 </div>
-<p class="manager-note">Sécurité : aucune nouvelle inscription, suppression, archivage ou modification de code n'est disponible à ce stade. Seuls les noms des données fictives peuvent être modifiés après authentification.</p>
+<section class="manager-panel" aria-labelledby="archiveHeading">
+<h2 id="archiveHeading">Corbeille · Élèves archivés</h2>
+<p class="manager-intro">L'archivage masque l'élève de sa classe, sans effacer ses dates d'évaluation. La restauration le replace dans sa classe initiale.</p>
+<div id="archiveList">Chargement…</div>
+</section>
+<p class="manager-note">Les quatre identifiants fictifs restent inchangés. L'ajout d'un nouvel élève et la gestion des codes ne sont pas encore disponibles.</p>
 <div class="class-tools"><a href="demo-connexion-enseignant.html" class="action secondary">Connexion enseignant</a><a href="mes-classes.html" class="action secondary">← Mes classes</a></div>
 </main>
 <dialog id="renameDialog" class="manager-dialog" aria-labelledby="renameHeading">
@@ -68,6 +73,38 @@
   const btn=document.createElement('button');btn.textContent='Modifier';btn.disabled=!canSave;btn.type='button';
   btn.addEventListener('click',click);el.append(text,btn);return el;
  }
+ async function changeArchive(studentId,action,label){
+  if(!canSave)return;
+  const message=action==='archive'
+   ?'Archiver '+label+' ? Sa fiche sera masquée de la classe. Ses évaluations seront conservées.'
+   :'Restaurer '+label+' dans sa classe d’origine ?';
+  if(!window.confirm(message))return;
+  setStatus(action==='archive'?'Archivage dans D1…':'Restauration dans D1…');
+  try{
+   const r=await fetch('/api/demo-student-archive',{method:'POST',
+    credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action,student_id:studentId})});
+   const data=await r.json();
+   if(!r.ok||!data.ok||!data.verified)throw Error(data.error||'Opération non confirmée');
+   await refresh();
+   setStatus((action==='archive'?'Archivage':'Restauration')+' confirmé(e) par D1.');
+  }catch(err){setStatus('Opération impossible : '+String(err.message||err));}
+ }
+ async function refreshArchives(){
+  const target=$('archiveList');target.replaceChildren();
+  try{
+   const payload=await json('/api/demo-student-archive');
+   if(!payload.archives.length){target.textContent='Aucun élève archivé.';return;}
+   for(const a of payload.archives){
+    if(allowedStudents.get(a.id)!==a.class_id)continue;
+    const label=a.first_name+' '+a.last_name+' · '+a.class_name;
+    const el=row(label,()=>{});const btn=el.querySelector('button');
+    btn.textContent='Restaurer';btn.disabled=!canSave;
+    btn.addEventListener('click',()=>changeArchive(a.id,'restore',label));
+    target.append(el);
+   }
+  }catch(e){target.textContent='Archivage indisponible : la table D1 Preview doit être initialisée.';}
+ }
  function edit(kind,record){
   editing={kind,record};
   $('renameHeading').textContent=kind==='class'?'Renommer la classe':'Renommer l’élève';
@@ -87,10 +124,16 @@
    const c=validClasses[i];classList.append(row(c.name,()=>edit('class',c)));
    for(const s of infos[i].students){
     if(allowedStudents.get(s.id)!==c.id)continue;
-    studentList.append(row(s.first_name+' '+s.last_name+' · '+c.name,()=>edit('student',s)));
+    const label=s.first_name+' '+s.last_name+' · '+c.name;
+    const entry=row(label,()=>edit('student',s));
+    const archive=document.createElement('button');archive.type='button';archive.textContent='Archiver';
+    archive.disabled=!canSave;
+    archive.addEventListener('click',()=>changeArchive(s.id,'archive',label));
+    entry.append(archive);studentList.append(entry);
    }
   }
   if(!validClasses.length)throw Error('Classes fictives introuvables');
+  await refreshArchives();
   setStatus(canSave?'Connecté : modifications D1 autorisées sur les données fictives.':
    'Consultation seulement : connecte-toi comme enseignant pour modifier les noms.');
  }
