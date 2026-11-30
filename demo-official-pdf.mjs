@@ -11,7 +11,7 @@ const MASTER_IDENTITY_FIELDS=[
  {key:'group',x0:315,x1:555,y0:468.2,y1:484.0,size:14},
  {key:'job',x0:215,x1:555,y0:494.3,y1:510.1,size:14}
 ];
-const formatDate=(date)=>/^\\d{4}-\\d{2}-\\d{2}$/.test(date||'')?date.slice(8,10)+'/'+date.slice(5,7)+'/'+date.slice(2,4):String(date||'');
+const formatDate=(date)=>/^\d{4}-\d{2}-\d{2}$/.test(date||'')?date.slice(8,10)+'/'+date.slice(5,7)+'/'+date.slice(2,4):String(date||'');
 function pdfEscapeText(s){
  const bs=String.fromCharCode(92);
  const map={'é':bs+'351','è':bs+'350','ê':bs+'352','ë':bs+'353','à':bs+'340','â':bs+'342','ä':bs+'344','ç':bs+'347','î':bs+'356','ï':bs+'357','ô':bs+'364','ö':bs+'366','ù':bs+'371','û':bs+'373','ü':bs+'374','É':bs+'311','È':bs+'310','À':bs+'300','Ç':bs+'307'};
