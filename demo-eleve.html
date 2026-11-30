@@ -38,18 +38,18 @@
 <thead><tr><th>Code</th><th>Intitulé de la compétence</th><th>Éval. 1</th><th>Éval. 2</th><th>Éval. 3</th><th>Statut</th><th>Actions</th></tr></thead>
 <tbody id="competencyRows"></tbody></table>
 </div>
-<p class="note"><strong>Mode simulation, sans enregistrement :</strong> les dates saisies ici restent uniquement sur cette page et disparaissent à son actualisation. Trois évaluations datées donnent le statut « Validé » ; avec moins de trois, la compétence reste « En cours ». L'enregistrement D1 reste bloqué jusqu’à validation de l’authentification.</p>
+<p class="note" id="editModeExplanation"><strong>Mode simulation :</strong> les dates ne sont pas enregistrées et disparaissent à l'actualisation. L'enregistrement D1 sera disponible uniquement après activation explicite de la démo et vérification de la session enseignant.</p><div id="saveFeedback" class="tactile-muted" role="status" hidden></div>
 <dialog id="dateDialog" aria-labelledby="dialogTitle">
 <h2 id="dialogTitle">Simuler les évaluations</h2>
 <p id="dialogLabel"></p>
-<p class="simulation-warning">Simulation locale — aucune donnée enregistrée.</p>
+<p class="simulation-warning" id="dialogModeNotice">Simulation locale — aucune donnée enregistrée.</p>
 <form id="dateForm">
 <div class="date-fields">
 <label>Évaluation 1 <input id="evalOne" type="date" autocomplete="off"></label>
 <label>Évaluation 2 <input id="evalTwo" type="date" autocomplete="off"></label>
 <label>Évaluation 3 <input id="evalThree" type="date" autocomplete="off"></label>
 </div>
-<div class="simulation-actions"><button type="submit" class="action">Appliquer la simulation</button><button type="button" class="action secondary" id="cancelDates">Annuler</button></div>
+<div class="simulation-actions"><button type="submit" class="action" id="applyDates">Appliquer la simulation</button><button type="button" class="action secondary" id="cancelDates">Annuler</button></div>
 </form>
 </dialog>
 <div class="class-tools"><a href="mes-classes.html" class="action secondary">← Mes classes</a><a href="demo-connexion-enseignant.html" class="action">Connexion enseignant sécurisée</a></div>
@@ -77,12 +77,63 @@
   const dialog=document.getElementById('dateDialog'),dateForm=document.getElementById('dateForm');
   const dateInputs=['evalOne','evalTwo','evalThree'].map(id=>document.getElementById(id));
   let activeCode='';
+  let persistentMode=false;
+  const applyDates=document.getElementById('applyDates');
+  const feedback=document.getElementById('saveFeedback');
+  // Authentication is checked from the server on this same Preview origin.
+  // Never rely on a UI flag to authorize server writes.
+  try{
+   const [configRes,sessionRes]=await Promise.all([
+    fetch('/api/demo-auth-status',{credentials:'same-origin',cache:'no-store'}),
+    fetch('/api/auth/session',{credentials:'same-origin',cache:'no-store'})
+   ]);
+   if(configRes.ok&&sessionRes.ok){
+    const config=await configRes.json(),session=await sessionRes.json();
+    persistentMode=config.evaluation_writes_enabled===true&&
+     config.login_ready===true&&session.authenticated===true&&session.role==='teacher';
+   }
+  }catch{persistentMode=false;}
+  document.getElementById('editModeExplanation').textContent=persistentMode
+   ?'Mode enregistrement D1 : connexion enseignant reconnue. Les trois dates et les annulations sont sauvegardées dans la base de démonstration ; une nouvelle lecture confirme chaque modification.'
+   :'Mode simulation locale : les dates disparaissent à l’actualisation. Pour enregistrer, l’activation Preview et une session enseignant vérifiée sont nécessaires.';
   document.getElementById('cancelDates').addEventListener('click',()=>dialog.close());
-  dateForm.addEventListener('submit',event=>{
+  dateForm.addEventListener('submit',async event=>{
    event.preventDefault();
    const values=dateInputs.map(input=>input.value);
-   simulation.set(activeCode,values);
-   dialog.close();renderCompetencies();
+   const competency=data.competencies.find(x=>x.code===activeCode);
+   if(!competency)return;
+   if(!persistentMode){
+    simulation.set(activeCode,values);
+    dialog.close();renderCompetencies();
+    return;
+   }
+   applyDates.disabled=true;
+   feedback.hidden=false;feedback.textContent='Enregistrement des évaluations dans D1…';
+   try{
+    const response=await fetch('/api/demo-evaluation-save',{
+     method:'POST',credentials:'same-origin',cache:'no-store',
+     headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({student_id:studentId,competency_code:activeCode,dates:values})
+    });
+    const answer=await response.json();
+    if(!response.ok||!answer.ok)throw Error(answer.error||'Enregistrement refusé.');
+    // Read back from server: show success only when the persisted data matches.
+    const check=await fetch('/api/demo-student-competencies?student_id='+encodeURIComponent(studentId),{
+     credentials:'same-origin',cache:'no-store'
+    });
+    const confirmed=await check.json();
+    const saved=check.ok&&confirmed.ok&&confirmed.fictional_only&&
+     confirmed.competencies?.find(x=>x.code===activeCode);
+    if(!saved||!Array.isArray(saved.dates)||saved.dates.some((d,i)=>d!==values[i]))
+     throw Error('Enregistrement non confirmé par une nouvelle lecture D1. Actualise la page.');
+    data.competencies=confirmed.competencies;
+    simulation.clear();
+    dialog.close();renderCompetencies();
+    feedback.textContent='Dates enregistrées et relues dans D1 pour '+activeCode+'.';
+   }catch(error){
+    feedback.textContent='Échec ou confirmation impossible : '+String(error.message||error)+
+     ' Aucune réussite n’est présumée. Actualise la fiche pour vérifier les données.';
+   }finally{applyDates.disabled=false;}
   });
   function renderCompetencies(){
   rows.replaceChildren();
@@ -98,11 +149,15 @@
    validated+=Number(status==='Validé');
    inProgress+=Number(status!=='Validé');
    const action=document.createElement('td'),button=document.createElement('button');
-   button.type='button';button.className='edit-eval';button.textContent='Simuler les dates';
-   button.setAttribute('aria-label','Simuler les évaluations de '+c.code);
+   button.type='button';button.className='edit-eval';button.textContent=persistentMode?'Gérer les dates':'Simuler les dates';
+   button.setAttribute('aria-label',(persistentMode?'Gérer':'Simuler')+' les évaluations de '+c.code);
    button.addEventListener('click',()=>{
     activeCode=c.code;
     document.getElementById('dialogLabel').textContent=c.code+' — '+c.label;
+    document.getElementById('dialogTitle').textContent=persistentMode?'Enregistrer les évaluations':'Simuler les évaluations';
+    document.getElementById('dialogModeNotice').textContent=persistentMode
+     ?'Enregistrement dans la base fictive D1 après confirmation serveur.':'Simulation locale — aucune donnée enregistrée.';
+    applyDates.textContent=persistentMode?'Enregistrer les dates':'Appliquer la simulation';
     dateInputs.forEach((input,i)=>input.value=dates[i]||'');
     dialog.showModal();
    });
