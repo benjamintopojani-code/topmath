@@ -47,6 +47,18 @@ export async function onRequestPost({request,env}){
   `).all();
   const expected={'demo-classe-a':2,'demo-classe-b':1,'demo-classe-eco':1};
   if(markers.results?.length!==3||markers.results.some(r=>expected[r.id]!==Number(r.n)))return forbidden();
+  // Extra fail-closed check: a mistakenly bound production DB must not contain
+  // any additional classes, pupils or school years, even if demo IDs exist.
+  const [allClasses,allPupils,allYears]=await Promise.all([
+   env.DB.prepare("SELECT id FROM classes").all(),
+   env.DB.prepare("SELECT id FROM students").all(),
+   env.DB.prepare("SELECT id FROM school_years").all()
+  ]);
+  if(allClasses.results?.length!==3||
+   allClasses.results.some(c=>!Object.prototype.hasOwnProperty.call(expected,c.id))||
+   allPupils.results?.length!==4||allPupils.results.some(p=>!ALLOWED.has(p.id))||
+   allYears.results?.length!==1||allYears.results[0].id!=='demo-year-2026-2027')
+   return forbidden();
   const enrolled=await env.DB.prepare(`
    SELECT e.school_year_id,e.phase,c.track
    FROM enrollments e JOIN classes c ON c.id=e.class_id
