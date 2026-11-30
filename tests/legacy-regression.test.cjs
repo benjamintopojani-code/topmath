@@ -83,30 +83,21 @@ test('official PDF uses the same dates and identity as student progress',()=>{
   assert.doesNotMatch(f(pupil,2),/02\/10\/26/);
   assert.match(f(pupil,2),/CELL:En cours/);
 });
-test('D1 evaluation endpoint handles additions and cancellations of all three dates',async()=>{
+// The preview branch deliberately disables the legacy write endpoint. The
+// signed, fictional-only replacement is exercised in demo-evaluation-write-lifecycle.test.cjs.
+test('legacy evaluation writer fails closed instead of changing D1',async()=>{
   const handler=route('functions/api/evaluation-edit.js');
-  const m=mockEvalDB();
-  for(const [dates,expected] of [
-    [['2026-09-10','',''],1],
-    [['2026-09-10','2026-10-02',''],2],
-    [['2026-09-10','2026-10-02','2026-11-03'],3],
-    [['2026-09-10','','2026-11-03'],2],
-    [['','',''],0]
-  ]){
-    const res=await handler(req({student_id:'test-pupil',competency_code:'N104',dates},m.db));
-    assert.equal(res.status,200);
-    assert.equal(res.body.ok,true);
-    assert.equal(m.active().length,expected);
-  }
-});
-test('D1 evaluation endpoint rejects malformed input',async()=>{
-  const handler=route('functions/api/evaluation-edit.js'),m=mockEvalDB();
-  for(const data of [
+  const db={prepare(){throw Error('Legacy route must never query D1')},
+            batch(){throw Error('Legacy route must never write D1')}};
+  for(const body of [
+    {student_id:'test-pupil',competency_code:'N104',dates:['2026-09-10','','']},
     {student_id:'',competency_code:'N104',dates:['','','']},
-    {student_id:'p1',competency_code:'N104',dates:['2026-02-30','','']},
-    {student_id:'p1',competency_code:'N104',dates:['2026-01-01','2026-02-01']}
-  ])assert.equal((await handler(req(data,m.db))).status,400);
-  assert.equal(m.all().length,0);
+    {student_id:'p1',competency_code:'N104',dates:['2026-02-30','','']}
+  ]){
+    const res=await handler(req(body,db));
+    assert.equal(res.status,403);
+    assert.equal(res.body.ok,false);
+  }
 });
 test('year deletion cannot remove planning of other years using student ID alone',()=>{
   const source=read('functions/api/year-manage.js');
@@ -122,15 +113,17 @@ test('year and student forms reject invalid inputs',async()=>{
     {first_name:'Éva',last_name:'Démo',class_id:'c1',birth_date:'2026-02-30'}
   ])assert.equal((await pupil(req(body,{}))).status,400);
 });
-test('Tech Premium pages link to the original teacher engine',()=>{
-  for(const name of ['mes-classes.html','evaluations-a-venir.html','gestion-competences-eleves.html','ouverture-competences.html','fiche-officielle-competences.html']){
+test('Tech Premium demo classes load via read-only D1 instead of the legacy local password form',()=>{
+  const classes=read('mes-classes.html');
+  assert.match(classes,/\/api\/demo-classes/);
+  assert.match(classes,/demo-classe\.html\?class_id/);
+  assert.doesNotMatch(classes,/id="legacyTool" src="enseignant\.html"/);
+  for(const name of ['evaluations-a-venir.html','gestion-competences-eleves.html','ouverture-competences.html','fiche-officielle-competences.html']){
     assert.match(read(name),/src="enseignant\.html"/,name);
     assert.match(read(name),/topmath-legacy-bridge\.js/,name);
   }
   assert.match(read('competences-enseignant.html'),/fiche-officielle-competences\.html/);
 });
-
-
 test('official PDF writer generates a four-page PDF structure without real data',async()=>{
   const html=read('enseignant.html');
   const start=html.indexOf('function buildDynamicOfficialPdfBlob(');
@@ -157,13 +150,14 @@ test('official PDF writer generates a four-page PDF structure without real data'
 });
 
 
-test('Tech Premium uses large tactile navigation without separate student storage',()=>{
+test('Tech Premium retains tactile navigation and keeps demo class roster in D1',()=>{
   const classes=read('mes-classes.html');
   const competences=read('competences-enseignant.html');
   const css=read('topmath-legacy-bridge.css');
   const bridge=read('topmath-legacy-bridge.js');
   assert.match(classes,/id="classTiles"/);
-  assert.match(classes,/id="legacyTool" src="enseignant\.html"/);
+  assert.match(classes,/\/api\/demo-classes/);
+  assert.match(classes,/demo-classe\.html\?class_id/);
   assert.match(competences,/class="tactile-tile"/);
   for(const name of ['evaluations-a-venir.html','gestion-competences-eleves.html','ouverture-competences.html','fiche-officielle-competences.html']){
     assert(competences.includes('href="'+name+'"'),name);
@@ -173,5 +167,6 @@ test('Tech Premium uses large tactile navigation without separate student storag
   assert.match(css,/@media\(max-width:680px\)/);
   assert.match(bridge,/querySelectorAll\('#classesGrid \[data-ped-class\]'\)/);
   assert.match(bridge,/target\.click\(\)/);
+  assert.doesNotMatch(classes,/localStorage\.(?:setItem|removeItem)/);
   assert.doesNotMatch(bridge,/localStorage\.(?:setItem|removeItem)/);
 });
