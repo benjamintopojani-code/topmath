@@ -7,8 +7,10 @@
 <p class="lead">Cette vérification ne modifie aucune donnée. Elle contrôle la connexion enseignant et la présence exclusive des classes et élèves fictifs dans la base liée au déploiement.</p>
 <div class="tactile-muted" id="status" role="status">Vérification en cours…</div>
 <div class="summary" id="checks" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:18px 0"></div>
-<div class="class-tools"><button class="action" id="retry">Relancer les vérifications</button><a class="action secondary" href="demo-eleve.html?student_id=demo-eleve-a">← Fiche de Camille</a></div>
-<p class="note">Même lorsque tous les contrôles sont verts, l'écriture reste désactivée tant que son activation explicite n'a pas été validée. N'envoie jamais de secret ou de mot de passe dans une capture.</p>
+<div class="class-tools"><button class="action" id="retry">Relancer les vérifications</button><button class="action secondary" id="probe">Tester le refus d'une écriture interdite</button><a class="action secondary" href="demo-eleve.html?student_id=demo-eleve-a">← Fiche de Camille</a></div>
+<div id="probeResult" class="tactile-muted" role="status" hidden></div>
+<p class="note">Le test d'écriture utilise volontairement un identifiant fictif inexistant. Il ne peut pas créer ou modifier une évaluation. Il vérifie uniquement que le serveur rejette la requête.
+Même lorsque tous les contrôles sont verts, l'écriture reste désactivée tant que son activation explicite n'a pas été validée. N'envoie jamais de secret ou de mot de passe dans une capture.</p>
 </main><script>
 const checks=document.getElementById('checks'),status=document.getElementById('status');
 async function run(){
@@ -35,5 +37,28 @@ async function run(){
    :'L’activation reste bloquée : un ou plusieurs contrôles ne sont pas satisfaits.';
  }catch{status.textContent='Contrôle impossible sur ce déploiement.';}
 }
-document.getElementById('retry').addEventListener('click',run);run();
+document.getElementById('retry').addEventListener('click',run);
+document.getElementById('probe').addEventListener('click',async()=>{
+ const button=document.getElementById('probe'),result=document.getElementById('probeResult');
+ button.disabled=true;result.hidden=false;result.textContent='Vérification du refus par le serveur…';
+ try{
+  const response=await fetch('/api/demo-evaluation-save',{
+   method:'POST',credentials:'same-origin',cache:'no-store',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({
+    student_id:'__invalid_security_probe__',
+    competency_code:'N101',
+    dates:['','','']
+   })
+  });
+  const body=await response.json();
+  if(response.status===403 || response.status===400){
+   result.textContent='Test réussi : la demande interdite a été rejetée (HTTP '+response.status+'). Aucune évaluation valide n’a été envoyée.';
+  }else{
+   result.textContent='Test non concluant : réponse HTTP '+response.status+'. Vérifie le journal Cloudflare avant toute activation.';
+  }
+ }catch{result.textContent='Test non concluant : impossible de joindre l’API.';}
+ finally{button.disabled=false;}
+});
+run();
 </script></body></html>
