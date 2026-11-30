@@ -63,5 +63,7 @@ test('sensitive demo PDF identity is protected by signed teacher session',()=>{
  assert.match(src,/readSession\(request,env\)/);
  assert.match(src,/session\?\.role!=='teacher'/);
  assert.match(src,/STUDENT_CLASSES/);
+ assert.doesNotMatch(src,/s\\.birth_date|e\\.sector|e\\.professional_group|e\\.job|y\\.label/);
+ assert.match(src,/school_year:'2026-2027'/);
  assert.doesNotMatch(src,/\bUPDATE\b|\bINSERT\b|\bDELETE FROM\b/);
 });
