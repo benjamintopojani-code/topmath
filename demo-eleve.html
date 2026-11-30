@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Top’Math — Fiche pédagogique fictive</title>
+<link rel="stylesheet" href="topmath-legacy-bridge.css">
+<style>
+.competency-table{width:100%;border-collapse:separate;border-spacing:0 7px;font-size:14px}
+.competency-table th{color:#c1ddf8;text-align:left;padding:9px 10px}
+.competency-table td{background:#193454;border-top:1px solid #456b90;border-bottom:1px solid #456b90;padding:12px 10px;vertical-align:middle}
+.competency-table td:first-child{border-left:1px solid #456b90;border-radius:12px 0 0 12px;font-weight:800;white-space:nowrap}
+.competency-table td:last-child{border-right:1px solid #456b90;border-radius:0 12px 12px 0}
+.competency-table .empty{color:#9cb7d2}.status{font-weight:800;color:#ffe1a1}.status.validated{color:#9cf4c6}
+.summary{display:flex;flex-wrap:wrap;gap:12px;margin:17px 0}
+.summary>div{background:#193454;border:1px solid #456b90;border-radius:14px;padding:13px 18px;font-weight:700}
+.summary strong{font-size:21px;display:block;margin-bottom:4px}
+@media(max-width:750px){.competency-table{font-size:12px}.competency-table td,.competency-table th{padding:9px 5px}}
+</style></head>
+<body><header><nav><a class="brand" href="espace-enseignant.html">Top’<span>Math</span> · Démonstration</a><a class="return" id="backLink" href="mes-classes.html">← Ma classe</a></nav></header>
+<main>
+<div class="eyebrow">ESPACE ENSEIGNANT · TECH PREMIUM</div>
+<h1 id="studentName">Fiche pédagogique</h1>
+<p class="lead" id="studentSub">Chargement des compétences depuis la base de démonstration…</p>
+<div class="summary" id="summary" hidden></div>
+<div class="tactile-heading">Suivi des compétences</div>
+<div class="tactile-muted" id="notice" role="status">Lecture en cours…</div>
+<div id="tableContainer" hidden>
+<table class="competency-table">
+<thead><tr><th>Code</th><th>Intitulé de la compétence</th><th>Éval. 1</th><th>Éval. 2</th><th>Éval. 3</th><th>Statut</th></tr></thead>
+<tbody id="competencyRows"></tbody></table>
+</div>
+<p class="note">Lecture seule de données entièrement fictives. Trois évaluations non annulées et datées donnent le statut « Validé » ; avec moins de trois, la compétence reste « En cours ». Aucun résultat n’est modifiable sur cette page.</p>
+<div class="class-tools"><a href="mes-classes.html" class="action secondary">← Mes classes</a></div>
+</main>
+<script>
+(async()=>{
+ const studentId=new URLSearchParams(location.search).get('student_id')||'';
+ const notice=document.getElementById('notice');
+ const rows=document.getElementById('competencyRows');
+ const cell=(tr,txt,cls='')=>{const td=document.createElement('td');td.textContent=txt;td.className=cls;tr.append(td);};
+ try{
+  const res=await fetch('/api/demo-student-competencies?student_id='+encodeURIComponent(studentId),{cache:'no-store',credentials:'same-origin'});
+  const data=await res.json();
+  if(!res.ok||!data.ok||!data.fictional_only||!data.read_only)throw Error('Indisponible');
+  const s=data.student;
+  document.getElementById('studentName').textContent=s.first_name+' '+s.last_name;
+  document.getElementById('studentSub').textContent=s.class_name+' · '+s.phase+' · '+(s.track==='ECO'?'Économie':'Normale');
+  document.getElementById('backLink').href='demo-classe.html?class_id='+encodeURIComponent(s.class_id);
+  if(!data.reference_ready){
+   notice.textContent='Le référentiel des compétences n’est pas encore chargé dans la base de démonstration. La fiche de cet élève fonctionne, mais il faut initialiser les compétences avant d’afficher leur suivi.';
+   return;
+  }
+  rows.replaceChildren();
+  let validated=0,inProgress=0;
+  data.competencies.forEach(c=>{
+   const tr=document.createElement('tr');
+   cell(tr,c.code);
+   cell(tr,c.label);
+   (c.dates||[]).slice(0,3).forEach(d=>cell(tr,d||'—',d?'':'empty'));
+   cell(tr,c.status,'status'+(c.status==='Validé'?' validated':''));
+   validated+=Number(c.status==='Validé');
+   inProgress+=Number(c.status!=='Validé');
+   rows.append(tr);
+  });
+  const summary=document.getElementById('summary');
+  [{n:data.competencies.length,l:'Compétences'},{n:validated,l:'Validées'},{n:inProgress,l:'En cours'}].forEach(x=>{
+   const box=document.createElement('div'),num=document.createElement('strong');
+   num.textContent=x.n;box.append(num,document.createTextNode(x.l));summary.append(box);
+  });
+  summary.hidden=false;
+  document.getElementById('tableContainer').hidden=false;notice.hidden=true;
+ }catch{
+  notice.textContent='Impossible de charger cette fiche pédagogique. Vérifie le dernier déploiement Preview et la base de démonstration.';
+ }
+})();
+</script></body></html>
