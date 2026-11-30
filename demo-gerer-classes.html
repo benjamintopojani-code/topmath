@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Top’Math — Gestion fictive des classes et élèves</title>
+<link rel="stylesheet" href="topmath-legacy-bridge.css">
+<style>
+.manager-layout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:18px;margin:18px 0}
+.manager-panel{border:1px solid #416b93;background:#193454;border-radius:16px;padding:20px}
+.manager-panel h2{margin:0 0 15px;font-size:23px}
+.manager-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-top:1px solid #466a8b}
+.manager-entry:first-of-type{border-top:0}
+.manager-entry span{font-size:16px;font-weight:650}
+.manager-entry button{font:inherit;font-weight:800;border:1px solid #83b9ee;background:#245c9e;color:white;border-radius:11px;min-height:44px;padding:8px 13px;cursor:pointer}
+.manager-entry button:disabled,.manager-form button:disabled{opacity:.55;cursor:not-allowed}
+.manager-intro{color:#c7dded;line-height:1.55}
+.manager-form{display:grid;gap:16px}
+.manager-form label{font-weight:700;display:grid;gap:8px}
+.manager-form input{font:inherit;font-size:17px;background:#fff;color:#10243e;border:1px solid #8cc4f1;border-radius:10px;padding:12px}
+.manager-dialog{background:#102842;color:#fff;border:1px solid #7095bd;border-radius:17px;width:min(92vw,500px);padding:24px}
+.manager-dialog::backdrop{background:#0009}
+.manager-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.manager-note{margin-top:16px;color:#c4d9ed}
+#managerStatus{min-height:28px}
+@media(max-width:700px){.manager-panel{padding:15px}.manager-entry span{font-size:14px}}
+</style></head>
+<body><header><nav><a class="brand" href="espace-enseignant.html">Top’<span>Math</span> · Démonstration</a>
+<a class="return" href="mes-classes.html">← Mes classes</a></nav></header>
+<main>
+<div class="eyebrow">ESPACE ENSEIGNANT · TECH PREMIUM</div>
+<h1>Gérer mes classes et élèves</h1>
+<p class="lead">Première étape de gestion : modifier les noms des classes et des quatre élèves fictifs dans D1. Les fiches de compétences et les évaluations restent associées aux mêmes identifiants.</p>
+<div id="managerStatus" role="status" class="tactile-muted">Vérification de la connexion enseignant et chargement D1…</div>
+<div class="manager-layout">
+ <section class="manager-panel" aria-labelledby="classesHeading"><h2 id="classesHeading">Classes fictives</h2><div id="classList"></div></section>
+ <section class="manager-panel" aria-labelledby="studentsHeading"><h2 id="studentsHeading">Élèves fictifs</h2><div id="studentList"></div></section>
+</div>
+<p class="manager-note">Sécurité : aucune nouvelle inscription, suppression, archivage ou modification de code n'est disponible à ce stade. Seuls les noms des données fictives peuvent être modifiés après authentification.</p>
+<div class="class-tools"><a href="demo-connexion-enseignant.html" class="action secondary">Connexion enseignant</a><a href="mes-classes.html" class="action secondary">← Mes classes</a></div>
+</main>
+<dialog id="renameDialog" class="manager-dialog" aria-labelledby="renameHeading">
+<h2 id="renameHeading">Modifier le nom</h2>
+<p id="renameContext" class="manager-intro"></p>
+<form id="renameForm" class="manager-form">
+ <label id="firstLabel" hidden>Prénom<input name="first_name" id="renameFirst" maxlength="60" minlength="2" required></label>
+ <label id="lastLabel" hidden>Nom<input name="last_name" id="renameLast" maxlength="60" minlength="2" required></label>
+ <label id="classLabel" hidden>Nom de la classe<input name="class_name" id="renameClass" maxlength="60" minlength="2" required></label>
+ <div class="manager-actions"><button type="submit" class="action" id="renameSubmit">Enregistrer dans D1</button>
+ <button type="button" class="action secondary" id="renameCancel">Annuler</button></div>
+</form>
+</dialog>
+<script>
+(async()=>{
+ const $=id=>document.getElementById(id);
+ const status=$('managerStatus'),classList=$('classList'),studentList=$('studentList');
+ const dialog=$('renameDialog'),form=$('renameForm');
+ const allowedClasses=new Set(['demo-classe-a','demo-classe-b','demo-classe-eco']);
+ const allowedStudents=new Map([['demo-eleve-a','demo-classe-a'],['demo-eleve-b','demo-classe-a'],
+  ['demo-eleve-c','demo-classe-b'],['demo-eleve-d','demo-classe-eco']]);
+ let editing=null,canSave=false;
+ function setStatus(message){status.textContent=message;}
+ async function json(url){
+  const r=await fetch(url,{credentials:'same-origin',cache:'no-store'});
+  const data=await r.json();if(!r.ok||!data.ok||!data.fictional_only)throw Error(data.error||'Données D1 indisponibles');
+  return data;
+ }
+ function row(label,click){
+  const el=document.createElement('div');el.className='manager-entry';
+  const text=document.createElement('span');text.textContent=label;
+  const btn=document.createElement('button');btn.textContent='Modifier';btn.disabled=!canSave;btn.type='button';
+  btn.addEventListener('click',click);el.append(text,btn);return el;
+ }
+ function edit(kind,record){
+  editing={kind,record};
+  $('renameHeading').textContent=kind==='class'?'Renommer la classe':'Renommer l’élève';
+  $('renameContext').textContent='Modification limitée à la démonstration ; les évaluations déjà enregistrées sont conservées.';
+  $('classLabel').hidden=kind!=='class';$('firstLabel').hidden=kind!=='student';$('lastLabel').hidden=kind!=='student';
+  $('renameClass').required=kind==='class';$('renameFirst').required=kind==='student';$('renameLast').required=kind==='student';
+  if(kind==='class')$('renameClass').value=record.name;
+  else{$('renameFirst').value=record.first_name;$('renameLast').value=record.last_name;}
+  dialog.showModal();
+ }
+ async function refresh(){
+  classList.replaceChildren();studentList.replaceChildren();
+  const classes=await json('/api/demo-classes');
+  const validClasses=classes.classes.filter(c=>allowedClasses.has(c.id));
+  const infos=await Promise.all(validClasses.map(c=>json('/api/demo-class-students?class_id='+encodeURIComponent(c.id))));
+  for(let i=0;i<validClasses.length;i++){
+   const c=validClasses[i];classList.append(row(c.name,()=>edit('class',c)));
+   for(const s of infos[i].students){
+    if(allowedStudents.get(s.id)!==c.id)continue;
+    studentList.append(row(s.first_name+' '+s.last_name+' · '+c.name,()=>edit('student',s)));
+   }
+  }
+  if(!validClasses.length)throw Error('Classes fictives introuvables');
+  setStatus(canSave?'Connecté : modifications D1 autorisées sur les données fictives.':
+   'Consultation seulement : connecte-toi comme enseignant pour modifier les noms.');
+ }
+ try{
+  const [sessionRes,configRes]=await Promise.all([
+   fetch('/api/auth/session',{credentials:'same-origin',cache:'no-store'}),
+   fetch('/api/demo-write-readiness',{credentials:'same-origin',cache:'no-store'})
+  ]);
+  if(sessionRes.ok&&configRes.ok){
+   const session=await sessionRes.json(),config=await configRes.json();
+   canSave=session.authenticated===true&&session.role==='teacher'&&
+    config.checks?.demo_roster_verified===true&&config.checks?.writes_enabled===true;
+  }
+  await refresh();
+ }catch(e){setStatus('Gestion D1 indisponible : '+String(e.message||e));}
+ $('renameCancel').addEventListener('click',()=>dialog.close());
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(!editing||!canSave)return;
+  const payload=editing.kind==='class'
+   ?{kind:'class',id:editing.record.id,name:$('renameClass').value.trim()}
+   :{kind:'student',id:editing.record.id,first_name:$('renameFirst').value.trim(),
+     last_name:$('renameLast').value.trim()};
+  const button=$('renameSubmit');button.disabled=true;setStatus('Enregistrement dans D1…');
+  try{
+   const r=await fetch('/api/demo-roster-rename',{method:'POST',credentials:'same-origin',cache:'no-store',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+   const answer=await r.json();if(!r.ok||!answer.ok||!answer.verified)
+    throw Error(answer.error||'Modification non confirmée');
+   dialog.close();await refresh();
+   setStatus('Modification enregistrée dans D1, puis vérifiée par une nouvelle lecture.');
+  }catch(e){setStatus('Échec : '+String(e.message||e)+' — aucune réussite présumée.');}
+  finally{button.disabled=false;}
+ });
+})();
+</script></body></html>
