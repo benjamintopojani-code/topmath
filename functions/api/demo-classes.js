@@ -15,6 +15,15 @@ export async function onRequestGet({env}){
    GROUP BY c.id,c.name,c.track,c.phase
    ORDER BY c.name COLLATE NOCASE
   `).bind(...IDS).all();
+  // Count archived pupils only when the optional Preview archive table exists.
+  // Never block basic class reading if this table is absent or unavailable.
+  let archivedByClass=new Map();
+  try{
+   const archiveRows=await env.DB.prepare(
+    "SELECT e.class_id,COUNT(*) AS n FROM demo_student_archives a JOIN enrollments e ON e.student_id=a.student_id AND e.school_year_id='demo-year-2026-2027' WHERE a.student_id IN ('demo-eleve-a','demo-eleve-b','demo-eleve-c','demo-eleve-d') GROUP BY e.class_id"
+   ).all();
+   archivedByClass=new Map((archiveRows.results||[]).map(r=>[r.class_id,Number(r.n)||0]));
+  }catch{ /* The demonstration still works before archive migration. */ }
   return Response.json({
    ok:true,source:'Cloudflare D1',fictional_only:true,
    classes:(result.results||[]).map(r=>({
