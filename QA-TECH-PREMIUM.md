@@ -116,3 +116,14 @@ Nouveau fichier : `tests/class-management.test.cjs`.
 Les tests simulent D1 sans atteindre de données de production ; ce ne sont pas des tests bout en bout sur l'école.
 
 **Ne pas fusionner la branche avant contrôle d'accès serveur et tests D1 isolés.**
+
+
+## Refonte tactile du 30 novembre 2026
+
+- `mes-classes.html` : nouveau tableau de bord Tech Premium, accès rapides et **tuiles de classes générées à partir des cartes de l'ancien moteur**.
+- `topmath-legacy-bridge.js` : miroir de la liste des classes et navigation par clic sur la carte historique correspondante. Aucune nouvelle base locale.
+- `competences-enseignant.html` : quatre grandes tuiles homogènes (évaluations par classe, tableau par élève, accès aux évaluations, fiche officielle).
+- `topmath-legacy-bridge.css` : styles partagés, grandes cibles tactiles, adaptation mobile/iPad et focus visible.
+- `tests/legacy-regression.test.cjs` : assertions sur les liens et la structure tactile.
+- La navigation réelle des tuiles de classe et l'usage sur iPad **restent à tester en navigateur**.
+- Aucune mise en production ni modification D1 effectuée.
