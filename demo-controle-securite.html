@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Top’Math — Précontrôle D1 sécurisé</title><link rel="stylesheet" href="topmath-legacy-bridge.css"></head>
+<body><header><nav><a class="brand" href="espace-enseignant.html">Top’<span>Math</span> · Démonstration</a><a class="return" href="demo-connexion-enseignant.html">← Connexion</a></nav></header>
+<main><div class="eyebrow">TECH PREMIUM · CONTRÔLE AVANT ENREGISTREMENT</div>
+<h1>Sécurité de la démonstration</h1>
+<p class="lead">Cette vérification ne modifie aucune donnée. Elle contrôle la connexion enseignant et la présence exclusive des classes et élèves fictifs dans la base liée au déploiement.</p>
+<div class="tactile-muted" id="status" role="status">Vérification en cours…</div>
+<div class="summary" id="checks" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:18px 0"></div>
+<div class="class-tools"><button class="action" id="retry">Relancer les vérifications</button><a class="action secondary" href="demo-eleve.html?student_id=demo-eleve-a">← Fiche de Camille</a></div>
+<p class="note">Même lorsque tous les contrôles sont verts, l'écriture reste désactivée tant que son activation explicite n'a pas été validée. N'envoie jamais de secret ou de mot de passe dans une capture.</p>
+</main><script>
+const checks=document.getElementById('checks'),status=document.getElementById('status');
+async function run(){
+ status.textContent='Vérification en lecture seule…';checks.replaceChildren();
+ try{
+  const response=await fetch('/api/demo-write-readiness',{credentials:'same-origin',cache:'no-store'});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw Error('Contrôle indisponible');
+  const labels={
+   session_secret_present:'Secret de session serveur',
+   teacher_password_hash_present:'Empreinte du mot de passe',
+   demo_roster_verified:'Base contenant uniquement les élèves fictifs',
+   teacher_session_verified:'Session enseignant authentifiée',
+   writes_enabled:'Enregistrement D1 activé'
+  };
+  Object.entries(labels).forEach(([key,label])=>{
+   const el=document.createElement('div');
+   el.style.cssText='padding:16px;border:1px solid #47739d;border-radius:13px;background:#1a3657';
+   el.textContent=(data.checks[key]?'✓ ':'○ ')+label+(data.checks[key]?' — OK':' — non confirmé');
+   checks.append(el);
+  });
+  status.textContent=data.safe_to_enable
+   ?'Contrôles préalables satisfaits. Les tests de sécurité d’écriture restent requis avant activation.'
+   :'L’activation reste bloquée : un ou plusieurs contrôles ne sont pas satisfaits.';
+ }catch{status.textContent='Contrôle impossible sur ce déploiement.';}
+}
+document.getElementById('retry').addEventListener('click',run);run();
+</script></body></html>
