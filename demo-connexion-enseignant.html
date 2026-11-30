@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Top’Math — Connexion enseignant démo</title>
+<link rel="stylesheet" href="topmath-legacy-bridge.css">
+<style>
+.auth-card{max-width:570px;border:1px solid #47739d;border-radius:20px;background:#193454;padding:24px;margin:20px 0}
+.auth-card label{display:block;font-weight:800;margin:18px 0 7px}
+.auth-card input{width:100%;border-radius:11px;border:1px solid #93bcdd;background:#fff;color:#0b1729;font:inherit;font-size:17px;padding:14px;min-height:48px}
+button:disabled{opacity:.55;cursor:not-allowed}
+.session-status{margin:12px 0;padding:14px;border:1px solid #527da8;border-radius:12px;background:#142b48;line-height:1.55}
+</style></head>
+<body><header><nav><a class="brand" href="espace-enseignant.html">Top’<span>Math</span> · Démonstration</a><a class="return" href="mes-classes.html">← Mes classes</a></nav></header>
+<main><div class="eyebrow">ESPACE ENSEIGNANT · ACCÈS SÉCURISÉ</div>
+<h1>Connexion enseignant</h1>
+<p class="lead">Cette page est réservée à l’environnement de démonstration. La connexion est vérifiée côté serveur : aucun mot de passe n’est enregistré dans ton navigateur.</p>
+<div id="configuration" class="session-status" role="status">Vérification des paramètres de sécurité…</div>
+<section class="auth-card" aria-label="Connexion enseignant">
+<form id="loginForm">
+<label for="teacherPassword">Mot de passe enseignant de la démonstration</label>
+<input id="teacherPassword" name="password" type="password" autocomplete="current-password" required minlength="1">
+<div class="class-tools"><button class="action" id="login" type="submit" disabled>Se connecter</button><button class="action secondary" type="button" id="logout" disabled>Se déconnecter</button></div>
+</form>
+<p id="loginMessage" class="note" role="status"></p>
+</section>
+<p class="note">Ne partage jamais ton mot de passe ni la valeur de tes secrets Cloudflare dans cette conversation. Si l’environnement n’est pas encore configuré, la connexion est désactivée.</p>
+<div class="class-tools"><a href="demo-eleve.html?student_id=demo-eleve-a" class="action secondary">Voir la fiche de Camille →</a></div>
+</main>
+<script>
+(async()=>{
+ const status=document.getElementById('configuration');
+ const login=document.getElementById('login');
+ const logout=document.getElementById('logout');
+ const form=document.getElementById('loginForm');
+ const input=document.getElementById('teacherPassword');
+ const message=document.getElementById('loginMessage');
+ let configured=false;
+ try{
+  const res=await fetch('/api/demo-auth-status',{cache:'no-store',credentials:'same-origin'});
+  const data=await res.json();
+  if(!res.ok||!data.ok)throw Error('Indisponible');
+  configured=Boolean(data.login_ready);
+  status.textContent=configured?'Paramètres de connexion détectés. Authentification enseignant disponible.':'Configuration incomplète : la connexion nécessite un secret de session et une empreinte de mot de passe dans les variables Preview Cloudflare.';
+  status.textContent+=' Enregistrement des évaluations '+(data.evaluation_writes_enabled?'configuré pour activation (sous contrôle de session).':'désactivé.');
+  login.disabled=!configured;
+  const session=await fetch('/api/auth/session',{cache:'no-store',credentials:'same-origin'});
+  if(session.ok){const s=await session.json();if(s.authenticated&&s.role==='teacher'){message.textContent='Session enseignant active.';logout.disabled=false;}}
+ }catch{status.textContent='Vérification impossible. Contrôle le déploiement Preview et la configuration Cloudflare.';}
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(!configured)return;
+  login.disabled=true;message.textContent='Vérification de la connexion…';
+  try{
+   const res=await fetch('/api/auth/teacher-login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:input.value})});
+   input.value='';
+   const data=await res.json();
+   if(!res.ok||!data.ok)throw Error(data.error||'Connexion refusée.');
+   message.textContent='Connexion enseignant établie. La session sécurisée est active.';
+   logout.disabled=false;
+  }catch(err){message.textContent=String(err.message||'Connexion impossible.');}
+  finally{login.disabled=!configured;}
+ });
+ logout.addEventListener('click',async()=>{
+  logout.disabled=true;
+  try{
+   const res=await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
+   if(!res.ok)throw Error('Erreur');
+   message.textContent='Session fermée.';input.value='';
+  }catch{message.textContent='Déconnexion non confirmée. Recharge la page.';logout.disabled=false;}
+ });
+})();
+</script></body></html>
