@@ -2,6 +2,9 @@ import {createSessionCookie,verifyTeacherPassword,jsonResponse} from '../../_lib
 import {checkLoginLimit,recordLoginFailure,clearSuccessfulLogin,limitedResponse} from '../../_lib/login-limit.js';
 export async function onRequestPost({request,env}){
   try{
+    const origin=new URL(request.url).origin;
+    if(request.headers.get('Origin')!==origin)return jsonResponse({ok:false,error:'Origine non autorisée.'},403);
+    if(!(request.headers.get('Content-Type')||'').toLowerCase().startsWith('application/json'))return jsonResponse({ok:false,error:'Format de requête incorrect.'},415);
     const hash=String(env.TOPMATH_TEACHER_PASSWORD_HASH||'');
     if(!hash)return jsonResponse({ok:false,error:'Connexion enseignant non configurée sur le serveur.'},503);
     const body=await request.json().catch(()=>null),password=String(body?.password||'');
