@@ -1,1 +1,23 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Top’Math — Mes classes</title><link rel="stylesheet" href="topmath-legacy-bridge.css"><script defer src="topmath-legacy-bridge.js"></script></head><body data-section="classes"><header><nav><a class="brand" href="espace-enseignant.html">Top’<span>Math</span> · Enseignant</a><a class="return" href="espace-enseignant.html">← Retour</a></nav></header><main><div class="eyebrow">TOP’MATH · MODULE HISTORIQUE</div><h1>Mes classes</h1><p class="lead">Liste des classes, fiches élèves, compétences, évaluations et résultats synchronisés avec le système historique.</p><div id="legacyStatus" class="state" role="status">Chargement du module enseignant…</div><div class="shell"><iframe id="legacyTool" src="enseignant.html" title="Mes classes — gestion existante"></iframe></div><p class="note">Les données, les validations et les modèles PDF restent gérés par l’application enseignant originale. Les prototypes locaux ne sont pas utilisés sur cette page.</p></main></body></html>
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Top’Math — Mes classes</title>
+<link rel="stylesheet" href="topmath-legacy-bridge.css">
+<script defer src="topmath-legacy-bridge.js"></script>
+</head><body data-section="classes">
+<header><nav><a class="brand" href="espace-enseignant.html">Top’<span>Math</span> · Enseignant</a><a class="return" href="espace-enseignant.html">← Tableau de bord</a></nav></header>
+<main>
+ <div class="top-heading"><div><div class="eyebrow">ESPACE ENSEIGNANT · TECH PREMIUM</div><h1>Mes classes</h1><p class="lead">Sélectionne une classe pour consulter ses élèves et leurs compétences. Les données restent gérées par l'ancien moteur Top’Math.</p></div></div>
+ <div class="tactile-heading">Accès rapides</div>
+ <div class="tactile-grid" aria-label="Outils pédagogiques">
+  <a class="tactile-tile" data-accent="mint" href="competences-enseignant.html"><span class="tile-icon" aria-hidden="true">✓</span><span class="tile-title">Compétences</span><span class="tile-subtitle">Évaluations et fiches officielles</span><span class="tile-arrow" aria-hidden="true">↗</span></a>
+  <a class="tactile-tile" data-accent="gold" href="presences-enseignant.html"><span class="tile-icon" aria-hidden="true">◎</span><span class="tile-title">Présences</span><span class="tile-subtitle">Registre des élèves</span><span class="tile-arrow" aria-hidden="true">↗</span></a>
+  <a class="tactile-tile" data-accent="violet" href="journal-de-classe.html"><span class="tile-icon" aria-hidden="true">▤</span><span class="tile-title">Journal de classe</span><span class="tile-subtitle">Leçons et PDF</span><span class="tile-arrow" aria-hidden="true">↗</span></a>
+ </div>
+ <div class="tactile-heading">Choisir une classe</div>
+ <div id="classTilesNotice" class="tactile-muted" role="status">Connecte-toi au module enseignant ci-dessous pour afficher les classes de l’année active.</div>
+ <div class="tactile-grid" id="classTiles" aria-label="Classes disponibles" hidden></div>
+ <div class="class-tools"><a href="#legacyModule" class="action secondary">Gérer les élèves et les années scolaires ↓</a></div>
+ <div id="legacyStatus" class="state" role="status">Chargement du module enseignant…</div>
+ <section id="legacyModule" aria-label="Gestion des classes et des élèves"><div class="shell"><iframe id="legacyTool" src="enseignant.html" title="Gestion des classes et des élèves — outil enseignant existant"></iframe></div></section>
+ <p class="note">Les classes et leurs fiches sont extraites de l’outil enseignant existant. Les modifications, validations et PDF restent dans ce même moteur, sans deuxième base locale.</p>
+</main></body></html>
