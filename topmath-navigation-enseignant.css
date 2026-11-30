@@ -33,3 +33,37 @@
 @media (max-width: 600px) {
   #teacherApp .teacher-home-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.tracking-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.tracking-heading h2 { margin: 0; }
+.tracking-help { position: relative; }
+.tracking-help summary {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+  color: #1b4c85;
+  font-size: 22px;
+  border-radius: 12px;
+  background: #edf4fd;
+}
+.tracking-help summary::-webkit-details-marker { display: none; }
+.tracking-help p {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  width: min(290px, 70vw);
+  margin: 6px 0 0;
+  padding: 12px;
+  border: 1px solid #cbd8e9;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 8px 24px #12264030;
+}

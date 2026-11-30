@@ -351,8 +351,13 @@
   </div>
 </section>
 <section id="tracking" class="panel"><div class="card">
-<h2>Suivi des compétences</h2>
-<p class="muted">Sélectionne une classe et un élève pour consulter ou corriger manuellement les évaluations officielles.</p><div class="readonly-note" style="margin-bottom:12px"><strong>Moteur Top’Math 2.0 :</strong> les dates des passages officiels sont la source unique. Toute modification ici met à jour automatiquement Mes classes, Évaluations à prévoir et la fiche officielle.</div>
+<div class="tracking-heading">
+  <h2>Suivi des compétences</h2>
+  <details class="tracking-help">
+    <summary aria-label="Aide sur le suivi des compétences">ⓘ</summary>
+    <p>Choisis une classe et un élève pour consulter ses évaluations officielles. Les dates modifiées sont répercutées dans Mes classes, Évaluations à prévoir et la fiche officielle.</p>
+  </details>
+</div>
 <div class="selectbar"><div class="field"><label>Classe</label><select id="trackClass"></select></div><div class="field"><label>Élève</label><select id="trackStudent"></select></div></div>
 <div id="trackingSummary"></div>
 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button id="previewPdf" class="primary">Voir la fiche officielle</button></div>
