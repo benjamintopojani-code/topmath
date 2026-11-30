@@ -32,6 +32,53 @@ export async function onRequestPost({request,env}){
  const studentId=String(body?.student_id||'');
  const competencyCode=String(body?.competency_code||'').toUpperCase();
  const dates=body?.dates;
+ if(/^demo-extra-[a-f0-9-]{36}$/.test(studentId)){
+  if(!/^([A-Z][0-9]{3})$/.test(competencyCode)||!Array.isArray(dates)||dates.length!==3||
+     dates.some(x=>typeof x!=='string'||!isoDate(x)))
+   return jsonResponse({ok:false,error:'Évaluations fictives invalides'},400);
+  try{
+   // The original four pupils and three classes must still be the entire core D1 roster.
+   const [classes,students,years,enrollments]=await Promise.all([
+    env.DB.prepare('SELECT id FROM classes').all(),
+    env.DB.prepare('SELECT id FROM students').all(),
+    env.DB.prepare('SELECT id FROM school_years').all(),
+    env.DB.prepare("SELECT student_id,class_id FROM enrollments WHERE school_year_id='demo-year-2026-2027'").all()
+   ]);
+   const expectedClasses=new Set(['demo-classe-a','demo-classe-b','demo-classe-eco']);
+   if(classes.results?.length!==3||classes.results.some(c=>!expectedClasses.has(c.id))||
+      students.results?.length!==4||students.results.some(p=>!ALLOWED.has(p.id))||
+      years.results?.length!==1||years.results[0].id!=='demo-year-2026-2027'||
+      enrollments.results?.length!==4||enrollments.results.some(e=>ALLOWED.get(e.student_id)!==e.class_id))
+    return forbidden();
+   const pupil=await env.DB.prepare(
+    "SELECT x.id,x.phase,c.track FROM demo_extra_students x JOIN classes c ON c.id=x.class_id AND c.school_year_id='demo-year-2026-2027' WHERE x.id=? AND x.archived_at IS NULL LIMIT 1"
+   ).bind(studentId).first();
+   if(!pupil)return jsonResponse({ok:false,error:'Nouvel élève fictif introuvable'},404);
+   const phase=Number(String(pupil.phase||'').match(/[123]/)?.[0]||0);
+   const competency=await env.DB.prepare(
+    'SELECT id FROM competencies WHERE code=? AND track=? AND phase=? LIMIT 1'
+   ).bind(competencyCode,pupil.track,phase).first();
+   if(!competency)return jsonResponse({ok:false,error:'Compétence non reconnue'},404);
+   const statements=[];
+   for(let i=0;i<3;i++){
+    const date=dates[i],no=i+1;
+    if(date)statements.push(env.DB.prepare(
+     'INSERT INTO demo_extra_evaluations(student_id,competency_id,evaluation_no,evaluation_date) VALUES (?,?,?,?) ON CONFLICT(student_id,competency_id,evaluation_no) DO UPDATE SET evaluation_date=excluded.evaluation_date'
+    ).bind(studentId,competency.id,no,date));
+    else statements.push(env.DB.prepare(
+     'DELETE FROM demo_extra_evaluations WHERE student_id=? AND competency_id=? AND evaluation_no=?'
+    ).bind(studentId,competency.id,no));
+   }
+   await env.DB.batch(statements);
+   const check=await env.DB.prepare(
+    'SELECT evaluation_no,evaluation_date FROM demo_extra_evaluations WHERE student_id=? AND competency_id=?'
+   ).bind(studentId,competency.id).all();
+   const saved=['','',''];for(const e of check.results||[])if(e.evaluation_no>=1&&e.evaluation_no<=3)saved[e.evaluation_no-1]=e.evaluation_date;
+   if(saved.some((d,i)=>d!==dates[i]))return jsonResponse({ok:false,error:'Confirmation D1 impossible'},503);
+   return jsonResponse({ok:true,student_id:studentId,competency_code:competencyCode,dates,
+    completed_evaluations:dates.filter(Boolean).length,status:dates.every(Boolean)?'Validé':'En cours'});
+  }catch{return jsonResponse({ok:false,error:'Enregistrement D1 du nouvel élève indisponible'},503);}
+ }
  if(!ALLOWED.has(studentId)||!/^([A-Z][0-9]{3})$/.test(competencyCode)||!Array.isArray(dates)||dates.length!==3
   ||dates.some(x=>typeof x!=='string'||!isoDate(x)))
   return jsonResponse({ok:false,error:'Données de démonstration invalides'},400);
