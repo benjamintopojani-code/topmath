@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Top’Math — Installer le référentiel de démonstration</title>
+<link rel="stylesheet" href="topmath-legacy-bridge.css"></head>
+<body><header><nav><a class="brand" href="espace-enseignant.html">Top’<span>Math</span> · Démonstration</a><a class="return" href="mes-classes.html">← Mes classes</a></nav></header>
+<main>
+<div class="eyebrow">TECH PREMIUM · INITIALISATION DE LA DÉMO</div>
+<h1>Installer les compétences</h1>
+<p class="lead">Cette opération utilise le référentiel officiel déjà contenu dans le moteur Top’Math. Elle est réservée à notre base de démonstration contenant des classes fictives.</p>
+<div id="status" class="tactile-muted" role="status">Vérification de la base fictive…</div>
+<div class="class-tools">
+<button id="install" class="action" disabled>Charger les compétences dans la démo</button>
+<a class="action secondary" href="demo-eleve.html?student_id=demo-eleve-a">Fiche de Camille →</a>
+</div>
+<p class="note">L’installation passe par le moteur historique /api/pedagogy, qui enregistre automatiquement les intitulés officiels lorsqu’ils sont absents. Aucune inscription d’élève n’est effectuée ici. Ne déclenche pas l’installation ailleurs que sur un déploiement Preview utilisant la base topmath-demo.</p>
+</main>
+<script>
+(async()=>{
+ const button=document.getElementById('install'),status=document.getElementById('status');
+ const expected=new Map([['demo-classe-a',2],['demo-classe-b',1],['demo-classe-eco',1]]);
+ try{
+  const response=await fetch('/api/demo-classes',{cache:'no-store',credentials:'same-origin'});
+  const data=await response.json();
+  if(!response.ok||!data.ok||!data.fictional_only||!Array.isArray(data.classes)||data.classes.length!==3
+    ||data.classes.some(c=>!expected.has(c.id)||Number(c.student_count)!==expected.get(c.id)))
+    throw Error('Base fictive non reconnue');
+  status.textContent='Base de démonstration reconnue : trois classes et quatre élèves fictifs. L’installation peut être lancée.';
+  button.disabled=false;
+ }catch{
+  status.textContent='Installation bloquée : la base fictive attendue n’a pas pu être confirmée. Vérifie que le déploiement Preview utilise topmath-demo.';
+ }
+ button.addEventListener('click',async()=>{
+  button.disabled=true;status.textContent='Initialisation du référentiel en cours…';
+  try{
+   const response=await fetch('/api/pedagogy',{cache:'no-store',credentials:'same-origin'});
+   const data=await response.json();
+   if(!response.ok||!data.ok||!Array.isArray(data.competencies))throw Error('Réponse pédagogique invalide');
+   const count=data.competencies.length;
+   if(count<178)throw Error('Référentiel incomplet');
+   status.textContent='Référentiel chargé et vérifié : '+count+' compétences disponibles. Ouvre la fiche de Camille pour consulter le tableau de suivi.';
+  }catch{
+   status.textContent='Installation non confirmée. Vérifie la liaison D1 et recharge la page avant de réessayer.';
+   button.disabled=false;
+  }
+ });
+})();
+</script>
+</body></html>
