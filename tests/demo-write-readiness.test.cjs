@@ -18,7 +18,10 @@ test('preflight page contains only the explicit non-destructive denied-write pro
  const html=fs.readFileSync(path.resolve(__dirname,'../demo-controle-securite.html'),'utf8');
  assert.match(html,/demo-write-readiness/);
  assert.match(html,/safe_to_enable/);
- assert.doesNotMatch(html,/method:\s*['"]POST/);
+ assert.match(html,/student_id:'__invalid_security_probe__'/);
+ assert.match(html,/method:'POST'/);
+ assert.match(html,/response\.status===403 \|\| response\.status===400/);
+ assert.doesNotMatch(html,/student_id:'demo-eleve-a'/);
  const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
  assert.equal(scripts.length,1);assert.doesNotThrow(()=>new Function(scripts[0][1]));
 });
