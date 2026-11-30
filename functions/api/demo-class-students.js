@@ -21,8 +21,17 @@ export async function onRequestGet({env,request}){
     AND s.id IN (?,?,?,?)
    ORDER BY s.last_name COLLATE NOCASE,s.first_name COLLATE NOCASE
   `).bind(id,...[...DEMO[id],...Array(4-DEMO[id].length).fill('__not-a-demo-student__')]).all();
+  // Optional archive metadata: when not initialized, keep the roster unchanged.
+  // Never hide students on an unknown database error.
+  let archiveIds=new Set();
+  try{
+   const archiveResult=await env.DB.prepare(
+    "SELECT student_id FROM demo_student_archives WHERE student_id IN ('demo-eleve-a','demo-eleve-b','demo-eleve-c','demo-eleve-d')"
+   ).all();
+   archiveIds=new Set((archiveResult.results||[]).map(r=>r.student_id));
+  }catch{ /* Before the demo-only migration, no student is archived. */ }
   const allow=new Set(DEMO[id]);
-  const students=(rows.results||[]).filter(s=>allow.has(s.id)).map(s=>({
+  const students=(rows.results||[]).filter(s=>allow.has(s.id)&&!archiveIds.has(s.id)).map(s=>({
    id:s.id,first_name:s.first_name,last_name:s.last_name
   }));
   return Response.json({ok:true,fictional_only:true,
