@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Top’Math — Élèves fictifs</title>
+<link rel="stylesheet" href="topmath-legacy-bridge.css"></head>
+<body><header><nav><a class="brand" href="espace-enseignant.html">Top’<span>Math</span> · Démonstration</a><a class="return" href="mes-classes.html">← Mes classes</a></nav></header>
+<main>
+<div class="eyebrow">ESPACE ENSEIGNANT · TECH PREMIUM</div>
+<h1 id="classTitle">Classe de démonstration</h1>
+<p class="lead" id="classSub">Chargement des élèves fictifs depuis Cloudflare D1…</p>
+<div class="tactile-heading">Élèves de la classe</div>
+<div class="tactile-muted" id="notice" role="status">Lecture en cours…</div>
+<div class="tactile-grid" id="studentTiles" hidden></div>
+<p class="note">Démonstration en lecture seule : aucune donnée réelle, date de naissance ou code d’accès. Les fiches modifiables et le suivi des compétences seront raccordés uniquement après validation d’un accès enseignant sécurisé.</p>
+<div class="class-tools"><a href="mes-classes.html" class="action secondary">← Toutes les classes</a></div>
+</main>
+<script>
+(async()=>{
+ const qs=new URLSearchParams(location.search);
+ const id=qs.get('class_id')||'';
+ const notice=document.getElementById('notice');
+ const grid=document.getElementById('studentTiles');
+ try{
+  const res=await fetch('/api/demo-class-students?class_id='+encodeURIComponent(id),{cache:'no-store',credentials:'same-origin'});
+  const data=await res.json();
+  if(!res.ok||!data.ok||!data.fictional_only)throw new Error('Données indisponibles');
+  document.getElementById('classTitle').textContent=data.class_info.name;
+  const students=Array.isArray(data.students)?data.students:[];
+  document.getElementById('classSub').textContent=(data.class_info.phase||'Phase à définir')+' · '+(data.class_info.track==='ECO'?'Économie':'Normale')+' · '+students.length+' élève'+(students.length!==1?'s':'')+' fictif'+(students.length!==1?'s':'');
+  grid.replaceChildren();
+  students.forEach((s,i)=>{
+   const card=document.createElement('div');
+   card.className='tactile-tile';card.dataset.accent=['blue','mint','gold','violet'][i%4];
+   card.style.cursor='default';
+   const symbol=document.createElement('span');symbol.className='tile-icon';symbol.textContent='◉';
+   const title=document.createElement('span');title.className='tile-title';
+   title.textContent=s.first_name+' '+s.last_name;
+   const subtitle=document.createElement('span');subtitle.className='tile-subtitle';
+   subtitle.textContent='Élève fictif · consultation uniquement';
+   card.append(symbol,title,subtitle);grid.append(card);
+  });
+  grid.hidden=!students.length;notice.hidden=!!students.length;
+  if(!students.length)notice.textContent='Aucun élève fictif inscrit dans cette classe.';
+ }catch(e){notice.textContent='Impossible de charger cette classe. Vérifie le déploiement Preview et la base de démonstration.';}
+})();
+</script></body></html>
