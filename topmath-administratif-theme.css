@@ -18,3 +18,16 @@ body:not(.section-page) #adminNav .tile:hover {
 }
 body:not(.section-page) #adminNav .tile small { color: #c9d9ee; }
 #adminNav .tile:focus-visible { outline: 3px solid #ffd17a; outline-offset: 3px; }
+
+#courseWeekPanel {
+  background: #f5f9ff;
+  border-color: #c1d6ed;
+  border-radius: 18px;
+}
+#courseWeekPanel > .course-heading {
+  background: linear-gradient(115deg, #0b1528, #173e6a);
+}
+#courseLog button:focus-visible {
+  outline: 3px solid #d48a19;
+  outline-offset: 2px;
+}

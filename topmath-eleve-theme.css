@@ -1,0 +1,14 @@
+#space .student-nav button {
+  min-height: 78px;
+  padding: 12px;
+  color: #fff;
+  background: linear-gradient(145deg, #1d4066, #132741);
+  border: 1px solid #47739d;
+  box-shadow: 0 8px 18px #050d1c44;
+}
+#space .student-nav button:hover { border-color: #93caff; }
+#space .student-nav button.active {
+  background: #2267c3;
+  border-color: #a8d3ff;
+}
+#loginMsg { --red: #ffbfbf; }
