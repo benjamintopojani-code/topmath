@@ -1,0 +1,20 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+test('PBKDF2 hash creation is local and compatible with the server verifier',()=>{
+ const html=fs.readFileSync(path.resolve(__dirname,'../demo-generer-empreinte.html'),'utf8');
+ const auth=fs.readFileSync(path.resolve(__dirname,'../functions/_lib/auth.js'),'utf8');
+ assert.match(html,/connect-src 'none'/);
+ assert.match(html,/crypto\.getRandomValues\(new Uint8Array\(16\)\)/);
+ assert.match(html,/iterations:310000/);
+ assert.match(html,/pbkdf2-sha256\$310000\$/);
+ assert.match(auth,/verifyTeacherPassword/);
+ assert.match(auth,/iterations<100000\|\|iterations>600000/);
+ assert.doesNotMatch(html,/<script\s+src=/);
+ assert.doesNotMatch(html,/\bfetch\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage/);
+ const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+ assert.equal(scripts.length,1);
+ assert.doesNotThrow(()=>new Function(scripts[0][1]));
+});
