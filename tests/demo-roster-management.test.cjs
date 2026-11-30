@@ -1,0 +1,31 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+test('roster rename requires signed teacher, origin and preview-only gate',()=>{
+ const s=read('functions/api/demo-roster-rename.js');
+ assert.match(s,/TOPMATH_DEMO_WRITES_ENABLED/);
+ assert.match(s,/readSession\(request,env\)/);
+ assert.match(s,/session\?\.role!=='teacher'/);
+ assert.match(s,/request\.headers\.get\('Origin'\)/);
+ assert.match(s,/onlySyntheticRoster\(env\.DB\)/);
+ assert.match(s,/enrollments\.results\?\.length!==4/);
+ assert.match(s,/STUDENTS\.get\(e\.student_id\)!==e\.class_id/);
+ assert.match(s,/UPDATE classes SET name/);
+ assert.match(s,/UPDATE students SET first_name/);
+ assert.doesNotMatch(s,/DELETE FROM|INSERT INTO|UPDATE official_evaluations/);
+ assert.doesNotThrow(()=>new Function(s.replace(/^import [^\n]+\n/,'').replace('export async function onRequestPost','async function onRequestPost')));
+});
+test('tactile manager connects only four fictional student IDs',()=>{
+ const s=read('demo-gerer-classes.html');
+ assert.match(s,/demo-eleve-a/);assert.match(s,/demo-eleve-d/);
+ assert.match(s,/demo-roster-rename/);
+ assert.match(s,/demo-write-readiness/);
+ assert.match(s,/id="renameDialog"/);
+ assert.match(read('mes-classes.html'),/demo-gerer-classes\.html/);
+ const scripts=[...s.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+ assert.equal(scripts.length,1);assert.doesNotThrow(()=>new Function(scripts[0][1]));
+});
