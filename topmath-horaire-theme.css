@@ -1,0 +1,17 @@
+body {
+  background: radial-gradient(ellipse at 50% -10%, #24476d, #122640 52%, #0b1729);
+}
+body > header {
+  background: linear-gradient(115deg, #0b1528, #152f50 76%, #173e6a);
+  border-bottom: 1px solid #365878;
+}
+main > h1, main > .intro, main > .scroll-note { color: #edf6ff; }
+main > .card {
+  border-color: #c1d6ed;
+  border-radius: 18px;
+  box-shadow: 0 12px 26px #050d1c44;
+}
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid #f4b84d;
+  outline-offset: 2px;
+}
