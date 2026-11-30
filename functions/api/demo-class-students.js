@@ -1,3 +1,4 @@
+import {readSession} from '../_lib/auth.js';
 // Read-only demonstration roster. Explicitly limited to fixed synthetic IDs.
 // Never generalize this endpoint to live students without authenticated authorization.
 const DEMO={
@@ -34,6 +35,20 @@ export async function onRequestGet({env,request}){
   const students=(rows.results||[]).filter(s=>allow.has(s.id)&&!archiveIds.has(s.id)).map(s=>({
    id:s.id,first_name:s.first_name,last_name:s.last_name
   }));
+  // Additional user-entered demo names are visible only to a signed-in teacher.
+  try{
+   const teacher=(await readSession(request,env))?.role==='teacher';
+   if(teacher){
+    const extra=await env.DB.prepare(
+     "SELECT id,first_name,last_name FROM demo_extra_students WHERE class_id=? AND archived_at IS NULL ORDER BY last_name COLLATE NOCASE,first_name COLLATE NOCASE"
+    ).bind(id).all();
+    for(const pupil of extra.results||[]){
+     if(/^demo-extra-[a-f0-9-]{36}$/.test(pupil.id))
+      students.push({id:pupil.id,first_name:pupil.first_name,last_name:pupil.last_name});
+    }
+    students.sort((a,b)=>a.last_name.localeCompare(b.last_name,'fr')||a.first_name.localeCompare(b.first_name,'fr'));
+   }
+  }catch{ /* Added student storage is optional; the original four remain accessible. */ }
   return Response.json({ok:true,fictional_only:true,
    class_info:{id:c.id,name:c.name,track:c.track,phase:c.phase},students
   },{headers});
