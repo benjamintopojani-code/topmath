@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Top’Math — Préparer l’empreinte enseignant</title>
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'; img-src 'none'; object-src 'none'; frame-src 'none'">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1a2e;color:#f5faff;font:16px Arial,sans-serif}
+main{max-width:760px;margin:55px auto;padding:24px}h1{font-size:clamp(27px,4vw,36px)}p{line-height:1.55;color:#cee1f3}
+.panel{padding:24px;border:1px solid #47739d;border-radius:20px;background:#193454}
+label{display:block;font-weight:800;margin:18px 0 8px}input,textarea{width:100%;font:16px Arial,sans-serif;padding:13px;border:1px solid #9dbddd;border-radius:10px;background:white;color:#10243a;min-height:48px}
+textarea{resize:vertical;min-height:116px;overflow-wrap:anywhere}
+button{border:1px solid #78b4ef;border-radius:11px;background:#2677c9;color:white;font:inherit;font-weight:800;padding:12px 16px;min-height:48px;cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}.actions{display:flex;flex-wrap:wrap;gap:12px;margin:19px 0 0}
+.note{font-size:14px;color:#c6d9ef}.status{margin-top:14px;font-weight:700;color:#a8e8d0}
+</style></head>
+<body><main>
+<div class="note">TOP’MATH · DÉMONSTRATION · OUTIL LOCAL</div>
+<h1>Créer l’empreinte du mot de passe enseignant</h1>
+<p>Ton mot de passe est transformé dans ce navigateur en une empreinte PBKDF2-SHA256 (310 000 itérations), avec un sel aléatoire. Ce formulaire n'envoie aucune requête réseau. Il ne faut jamais partager le mot de passe ni l’empreinte dans ChatGPT.</p>
+<div class="panel">
+<label for="password">Mot de passe choisi pour la démo</label>
+<input id="password" type="password" autocomplete="new-password" maxlength="1024" placeholder="Saisis ton mot de passe">
+<label for="confirm">Confirmer le mot de passe</label>
+<input id="confirm" type="password" autocomplete="new-password" maxlength="1024" placeholder="Saisis-le une deuxième fois">
+<div class="actions"><button type="button" id="make">Créer l'empreinte localement</button></div>
+<label for="output">Valeur à coller dans le secret TOPMATH_TEACHER_PASSWORD_HASH</label>
+<textarea id="output" readonly spellcheck="false" aria-describedby="hint"></textarea>
+<div class="actions"><button type="button" id="copy" disabled>Copier l'empreinte</button><button type="button" id="clear">Effacer les champs</button></div>
+<div class="status" id="status" role="status" aria-live="polite"></div>
+<p class="note" id="hint">Dans Cloudflare, ajoute uniquement un secret de type Secret, dans l’environnement Preview, sous le nom TOPMATH_TEACHER_PASSWORD_HASH. N'affiche pas sa valeur dans une capture. Conserve TOPMATH_DEMO_WRITES_ENABLED désactivé.</p>
+</div></main>
+<script>
+'use strict';
+(()=>{
+ const pass=document.getElementById('password'),confirm=document.getElementById('confirm'),out=document.getElementById('output'),status=document.getElementById('status'),make=document.getElementById('make'),copy=document.getElementById('copy');
+ const encoder=new TextEncoder();
+ const b64=bytes=>{
+  let s='';for(const b of bytes)s+=String.fromCharCode(b);
+  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');
+ };
+ document.getElementById('clear').addEventListener('click',()=>{pass.value='';confirm.value='';out.value='';copy.disabled=true;status.textContent='Champs effacés.';});
+ make.addEventListener('click',async()=>{
+  out.value='';copy.disabled=true;
+  const secret=pass.value;
+  if(!secret||secret.length>1024||secret!==confirm.value){status.textContent='Renseigne deux mots de passe identiques.';return;}
+  if(secret.length<12){status.textContent='Choisis un mot de passe d’au moins 12 caractères.';return;}
+  make.disabled=true;status.textContent='Création locale de l’empreinte…';
+  try{
+   const salt=crypto.getRandomValues(new Uint8Array(16));
+   const key=await crypto.subtle.importKey('raw',encoder.encode(secret),'PBKDF2',false,['deriveBits']);
+   const derived=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:310000},key,256));
+   out.value='pbkdf2-sha256$310000$'+b64(salt)+'$'+b64(derived);
+   pass.value='';confirm.value='';
+   copy.disabled=false;status.textContent='Empreinte créée. Copie-la dans Cloudflare Preview, puis ferme cette page.';
+  }catch{status.textContent='Création impossible dans ce navigateur.';}
+  finally{make.disabled=false;}
+ });
+ copy.addEventListener('click',async()=>{
+  if(!out.value)return;
+  try{await navigator.clipboard.writeText(out.value);status.textContent='Empreinte copiée. Colle-la dans Cloudflare Preview.';}
+  catch{out.select();status.textContent='Copie manuellement le texte sélectionné.';}
+ });
+})();
+</script></body></html>
