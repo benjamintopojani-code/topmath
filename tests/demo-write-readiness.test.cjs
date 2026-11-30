@@ -9,12 +9,12 @@ test('preflight is read-only and requires exact fictional roster',()=>{
  assert.match(api,/SELECT id FROM students/);
  assert.match(api,/SELECT id FROM school_years/);
  assert.match(api,/demo_roster_verified/);
- assert.match(api,/students\.results\?\.length===4/);
- assert.match(api,/classes\.results\?\.length===3/);
+ assert.match(api,/students\.results\?\.length\s*===\s*4/);
+ assert.match(api,/classes\.results\?\.length\s*===\s*3/);
  assert.match(api,/teacher_session_verified/);
  assert.doesNotMatch(api,/\bINSERT INTO\b|\bUPDATE\b|\bDELETE FROM\b|\.run\(\)|\.batch\(/);
 });
-test('preflight page is readable, code parses, and has no write requests',()=>{
+test('preflight page contains only the explicit non-destructive denied-write probe',()=>{
  const html=fs.readFileSync(path.resolve(__dirname,'../demo-controle-securite.html'),'utf8');
  assert.match(html,/demo-write-readiness/);
  assert.match(html,/safe_to_enable/);
