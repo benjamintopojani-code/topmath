@@ -10,3 +10,12 @@ CREATE TABLE IF NOT EXISTS demo_extra_students (
   archived_at TEXT DEFAULT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_demo_extra_students_class ON demo_extra_students(class_id,archived_at);
+
+-- Extra-student evaluations are fully isolated from the official_evaluations of the original roster.
+CREATE TABLE IF NOT EXISTS demo_extra_evaluations (
+ student_id TEXT NOT NULL REFERENCES demo_extra_students(id),
+ competency_id TEXT NOT NULL,
+ evaluation_no INTEGER NOT NULL CHECK(evaluation_no BETWEEN 1 AND 3),
+ evaluation_date TEXT NOT NULL,
+ PRIMARY KEY (student_id,competency_id,evaluation_no)
+);
