@@ -1,3 +1,4 @@
+import {readSession} from '../_lib/auth.js';
 // DEMO ONLY: educational consultation of four explicitly fictional students.
 // No write, no credentials, no birth dates and no live roster IDs.
 const DEMO_STUDENTS={
@@ -9,6 +10,33 @@ const DEMO_STUDENTS={
 export async function onRequestGet({env,request}){
  const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
  const studentId=new URL(request.url).searchParams.get('student_id')||'';
+ if(/^demo-extra-[a-f0-9-]{36}$/.test(studentId)){
+  if(!env?.DB)return Response.json({ok:false,error:'Base D1 indisponible'},{status:503,headers});
+  let teacher=false;try{teacher=(await readSession(request,env))?.role==='teacher';}catch{}
+  if(!teacher)return Response.json({ok:false,error:'Connexion enseignant nécessaire'},{status:401,headers});
+  try{
+   const s=await env.DB.prepare(
+    "SELECT x.id,x.first_name,x.last_name,x.class_id,c.name AS class_name,c.track,x.phase FROM demo_extra_students x JOIN classes c ON c.id=x.class_id AND c.school_year_id='demo-year-2026-2027' WHERE x.id=? AND x.archived_at IS NULL LIMIT 1"
+   ).bind(studentId).first();
+   if(!s)return Response.json({ok:false,error:'Élève fictif ajouté introuvable'},{status:404,headers});
+   const phase=Number(String(s.phase).match(/[123]/)?.[0]||0);
+   const comp=await env.DB.prepare('SELECT id,code,label FROM competencies WHERE track=? AND phase=? ORDER BY code').bind(s.track,phase).all();
+   const evals=await env.DB.prepare('SELECT competency_id,evaluation_no,evaluation_date FROM demo_extra_evaluations WHERE student_id=?').bind(studentId).all();
+   const datesBy=new Map();
+   for(const e of evals.results||[]){
+    if(!datesBy.has(e.competency_id))datesBy.set(e.competency_id,['','','']);
+    const no=Number(e.evaluation_no);if(no>=1&&no<=3)datesBy.get(e.competency_id)[no-1]=e.evaluation_date;
+   }
+   const competencies=(comp.results||[]).map(c=>{
+    const dates=datesBy.get(c.id)||['','',''];
+    return {code:String(c.code),label:String(c.label),dates,
+     completed_evaluations:dates.filter(Boolean).length,status:dates.every(Boolean)?'Validé':'En cours'};
+   });
+   return Response.json({ok:true,fictional_only:true,read_only:true,
+    student:{id:s.id,first_name:s.first_name,last_name:s.last_name,class_id:s.class_id,class_name:s.class_name,phase:s.phase,track:s.track},
+    competencies,reference_ready:competencies.length>0},{headers});
+  }catch{return Response.json({ok:false,error:'Lecture de la fiche du nouvel élève indisponible'},{status:503,headers});}
+ }
  if(!Object.prototype.hasOwnProperty.call(DEMO_STUDENTS,studentId))
   return Response.json({ok:false,error:'Élève de démonstration inconnu'},{status:404,headers});
  if(!env?.DB)return Response.json({ok:false,error:'Base D1 indisponible'},{status:503,headers});
