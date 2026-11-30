@@ -31,14 +31,14 @@
 <div id="managerStatus" role="status" class="tactile-muted">Vérification de la connexion enseignant et chargement D1…</div>
 <div class="manager-layout">
  <section class="manager-panel" aria-labelledby="classesHeading"><h2 id="classesHeading">Classes fictives</h2><div id="classList"></div></section>
- <section class="manager-panel" aria-labelledby="studentsHeading"><h2 id="studentsHeading">Élèves fictifs</h2><div id="studentList"></div></section>
+ <section class="manager-panel" aria-labelledby="studentsHeading"><h2 id="studentsHeading">Élèves fictifs</h2><button class="action" type="button" id="addStudentButton" disabled>+ Ajouter un élève</button><div id="studentList"></div></section>
 </div>
 <section class="manager-panel" aria-labelledby="archiveHeading">
 <h2 id="archiveHeading">Corbeille · Élèves archivés</h2>
 <p class="manager-intro">L'archivage masque l'élève de sa classe, sans effacer ses dates d'évaluation. La restauration le replace dans sa classe initiale.</p>
 <div id="archiveList">Chargement…</div>
 </section>
-<p class="manager-note">Les quatre identifiants fictifs restent inchangés. L'ajout d'un nouvel élève et la gestion des codes ne sont pas encore disponibles.</p>
+<p class="manager-note">Les quatre élèves de référence restent inchangés. Les nouveaux élèves de démonstration sont enregistrés séparément. La connexion par code personnel sera ajoutée dans une étape ultérieure.</p>
 <div class="class-tools"><a href="demo-connexion-enseignant.html" class="action secondary">Connexion enseignant</a><a href="mes-classes.html" class="action secondary">← Mes classes</a></div>
 </main>
 <dialog id="renameDialog" class="manager-dialog" aria-labelledby="renameHeading">
@@ -52,6 +52,17 @@
  <button type="button" class="action secondary" id="renameCancel">Annuler</button></div>
 </form>
 </dialog>
+<dialog id="addStudentDialog" class="manager-dialog" aria-labelledby="addHeading">
+<h2 id="addHeading">Ajouter un élève fictif</h2>
+<p class="manager-intro">Utilise uniquement une identité inventée : cette version est réservée aux tests.</p>
+<form id="addStudentForm" class="manager-form">
+<label>Prénom <input name="first_name" id="addFirst" minlength="2" maxlength="60" required autocomplete="off"></label>
+<label>Nom <input name="last_name" id="addLast" minlength="2" maxlength="60" required autocomplete="off"></label>
+<label>Classe <select id="addClass" required style="font:inherit;font-size:17px;border-radius:10px;padding:12px;min-height:44px;background:white;color:#10243e"></select></label>
+<p class="manager-intro" id="addPhase">La phase est définie par la classe choisie.</p>
+<div class="manager-actions"><button type="submit" class="action" id="submitAddedStudent">Créer l'élève dans D1</button><button type="button" class="action secondary" id="cancelAddedStudent">Annuler</button></div>
+</form>
+</dialog>
 <script>
 (async()=>{
  const $=id=>document.getElementById(id);
@@ -60,7 +71,7 @@
  const allowedClasses=new Set(['demo-classe-a','demo-classe-b','demo-classe-eco']);
  const allowedStudents=new Map([['demo-eleve-a','demo-classe-a'],['demo-eleve-b','demo-classe-a'],
   ['demo-eleve-c','demo-classe-b'],['demo-eleve-d','demo-classe-eco']]);
- let editing=null,canSave=false;
+ let editing=null,canSave=false,extraReady=false,loadedClasses=[];
  function setStatus(message){status.textContent=message;}
  async function json(url){
   const r=await fetch(url,{credentials:'same-origin',cache:'no-store'});
@@ -105,6 +116,70 @@
    }
   }catch(e){target.textContent='Archivage indisponible : la table D1 Preview doit être initialisée.';}
  }
+ async function loadExtras(){
+  const target=$('studentList'),archiveTarget=$('archiveList');
+  try{
+   const response=await json('/api/demo-extra-students');
+   extraReady=true;$('addStudentButton').disabled=!canSave;
+   for(const s of response.students){
+    if(!/^demo-extra-[a-f0-9-]{36}$/.test(s.id))continue;
+    const cls=loadedClasses.find(c=>c.id===s.class_id);
+    if(!cls)continue;
+    const label=s.first_name+' '+s.last_name+' · '+cls.name;
+    const targetList=s.archived_at?archiveTarget:target;
+    const el=document.createElement('div');el.className='manager-entry';
+    const title=document.createElement('span');title.textContent=label;
+    const action=document.createElement('button');action.type='button';
+    action.textContent=s.archived_at?'Restaurer':'Archiver';action.disabled=!canSave;
+    action.addEventListener('click',()=>changeExtraArchive(s.id,s.archived_at?'restore':'archive',label));
+    el.append(title,action);
+    if(!s.archived_at){
+     const link=document.createElement('a');link.href='demo-eleve.html?student_id='+encodeURIComponent(s.id);
+     link.textContent='Compétences';link.className='action secondary';el.append(link);
+    }
+    if(s.archived_at&&archiveTarget.textContent==='Aucun élève archivé.')archiveTarget.textContent='';
+    targetList.append(el);
+   }
+  }catch(error){extraReady=false;$('addStudentButton').disabled=true;
+   const note=document.createElement('p');note.className='manager-intro';
+   note.textContent='Ajout indisponible : la table D1 des nouveaux élèves doit être initialisée dans topmath-demo.';
+   target.append(note);
+  }
+ }
+ async function changeExtraArchive(id,action,label){
+  if(!canSave||!window.confirm((action==='archive'?'Archiver ':'Restaurer ')+label+' ?'))return;
+  try{
+   const r=await fetch('/api/demo-extra-students',{method:'POST',credentials:'same-origin',cache:'no-store',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({action,student_id:id})});
+   const data=await r.json();if(!r.ok||!data.ok||!data.verified)throw Error(data.error||'Échec D1');
+   await refresh();setStatus('Opération confirmée par D1.');
+  }catch(err){setStatus('Échec : '+String(err.message||err));}
+ }
+ $('addStudentButton').addEventListener('click',()=>{
+  if(!extraReady||!canSave)return;
+  $('addClass').replaceChildren();
+  for(const c of loadedClasses){
+   const o=document.createElement('option');o.value=c.id;o.textContent=c.name+' · '+c.phase;
+   $('addClass').append(o);
+  }
+  $('addFirst').value='';$('addLast').value='';
+  $('addStudentDialog').showModal();
+ });
+ $('cancelAddedStudent').addEventListener('click',()=>$('addStudentDialog').close());
+ $('addStudentForm').addEventListener('submit',async e=>{
+  e.preventDefault();if(!canSave||!extraReady)return;
+  const btn=$('submitAddedStudent');btn.disabled=true;setStatus('Ajout de l’élève fictif dans D1…');
+  try{
+   const response=await fetch('/api/demo-extra-students',{method:'POST',credentials:'same-origin',cache:'no-store',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'create',class_id:$('addClass').value,first_name:$('addFirst').value,last_name:$('addLast').value})});
+   const result=await response.json();
+   if(!response.ok||!result.ok||!result.verified)throw Error(result.error||'Ajout non confirmé');
+   $('addStudentDialog').close();await refresh();
+   setStatus('Nouvel élève fictif ajouté et relu dans D1 : '+result.student.first_name+' '+result.student.last_name+'.');
+  }catch(err){setStatus('Ajout impossible : '+String(err.message||err));}
+  finally{btn.disabled=false;}
+ });
  function edit(kind,record){
   editing={kind,record};
   $('renameHeading').textContent=kind==='class'?'Renommer la classe':'Renommer l’élève';
@@ -119,6 +194,7 @@
   classList.replaceChildren();studentList.replaceChildren();
   const classes=await json('/api/demo-classes');
   const validClasses=classes.classes.filter(c=>allowedClasses.has(c.id));
+  loadedClasses=validClasses;
   const infos=await Promise.all(validClasses.map(c=>json('/api/demo-class-students?class_id='+encodeURIComponent(c.id))));
   for(let i=0;i<validClasses.length;i++){
    const c=validClasses[i];classList.append(row(c.name,()=>edit('class',c)));
@@ -134,6 +210,7 @@
   }
   if(!validClasses.length)throw Error('Classes fictives introuvables');
   await refreshArchives();
+  await loadExtras();
   setStatus(canSave?'Connecté : modifications D1 autorisées sur les données fictives.':
    'Consultation seulement : connecte-toi comme enseignant pour modifier les noms.');
  }
