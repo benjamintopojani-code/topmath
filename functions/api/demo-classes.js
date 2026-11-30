@@ -24,11 +24,19 @@ export async function onRequestGet({env}){
    ).all();
    archivedByClass=new Map((archiveRows.results||[]).map(r=>[r.class_id,Number(r.n)||0]));
   }catch{ /* The demonstration still works before archive migration. */ }
+  // Separate synthetic additions are never inserted into the original four-person roster.
+  let extraByClass=new Map();
+  try{
+   const extras=await env.DB.prepare(
+    "SELECT class_id,COUNT(*) AS n FROM demo_extra_students WHERE archived_at IS NULL GROUP BY class_id"
+   ).all();
+   extraByClass=new Map((extras.results||[]).map(r=>[r.class_id,Number(r.n)||0]));
+  }catch{ /* Before optional Preview migration, original class counts still work. */ }
   return Response.json({
    ok:true,source:'Cloudflare D1',fictional_only:true,
    classes:(result.results||[]).map(r=>({
     id:String(r.id),name:String(r.name),track:String(r.track),
-    phase:String(r.phase),student_count:Math.max(0,(Number(r.student_count)||0)-(archivedByClass.get(r.id)||0))
+    phase:String(r.phase),student_count:Math.max(0,(Number(r.student_count)||0)-(archivedByClass.get(r.id)||0)+(extraByClass.get(r.id)||0))
    }))
   },{headers});
  }catch(_error){
