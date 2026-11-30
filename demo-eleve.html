@@ -81,9 +81,13 @@
      fetch('/api/demo-student-competencies?student_id='+encodeURIComponent(studentId),{credentials:'same-origin',cache:'no-store'})
     ]);
     const identity=await identityResponse.json(),pedagogy=await competencyResponse.json();
-    if(!identityResponse.ok||!competencyResponse.ok||!identity.ok||!identity.fictional_only||
-      !pedagogy.ok||!pedagogy.fictional_only||pedagogy.student.id!==studentId||
-      identity.student.id!==studentId)throw Error('Données D1 non autorisées ou indisponibles.');
+    if(identityResponse.status===401)
+     throw Error('Connexion enseignant nécessaire sur cette adresse Preview. Clique sur « Connexion enseignant sécurisée » en bas de la fiche, puis reviens ici.');
+    if(!identityResponse.ok||!identity.ok||!identity.fictional_only)
+     throw Error('Identité PDF indisponible : '+(identity.error||'erreur du serveur')+'.');
+    if(!competencyResponse.ok||!pedagogy.ok||!pedagogy.fictional_only||
+      pedagogy.student?.id!==studentId||identity.student.id!==studentId)
+     throw Error('Données pédagogiques indisponibles ou incohérentes : '+(pedagogy.error||'erreur du serveur')+'.');
     const {buildDemoOfficialPdf}=await import('./demo-official-pdf.mjs');
     const pdf=await buildDemoOfficialPdf(identity.student,pedagogy.competencies,identity.school_year);
     const url=URL.createObjectURL(pdf);
