@@ -17,7 +17,7 @@
  <div id="classTilesNotice" class="tactile-muted" role="status">Chargement des classes fictives depuis Cloudflare D1…</div>
  <div class="tactile-grid" id="classTiles" aria-label="Classes disponibles" hidden></div>
  <div class="class-tools"><a href="diagnostic-demo.html" class="action">Vérifier la base de démonstration</a><a href="espace-enseignant.html" class="action secondary">← Tableau de bord</a></div>
- <p class="note">Aperçu en lecture seule : seules les classes fictives identifiées dans topmath-demo sont affichées. Aucun nom d’élève ni code d’accès n’est transmis. Les fonctionnalités de modification, de suivi et de PDF seront raccordées après validation de l’authentification sécurisée.</p>
+ <p class="note">Aperçu en lecture seule : clique sur une classe pour consulter exclusivement les élèves fictifs prévus pour la démonstration. La modification, le suivi des compétences et les PDF nécessitent encore un accès enseignant sécurisé.</p>
  <div id="legacyStatus" class="state" role="status" hidden></div>
  <script>
  (async()=>{
@@ -30,7 +30,8 @@
    const classes=Array.isArray(result.classes)?result.classes:[];
    tiles.replaceChildren();
    classes.forEach((cls,index)=>{
-    const card=document.createElement('div');
+    const card=document.createElement('a');
+    card.href='demo-classe.html?class_id='+encodeURIComponent(cls.id);
     card.className='tactile-tile';
     card.dataset.accent=['blue','mint','gold','violet'][index%4];
     const icon=document.createElement('span');
@@ -39,7 +40,8 @@
     const desc=document.createElement('span');desc.className='tile-subtitle';
     const count=Number(cls.student_count)||0;
     desc.textContent=(cls.phase||'Phase à définir')+' · '+(cls.track==='ECO'?'Économie':'Normale')+' · '+count+' élève'+(count!==1?'s':'')+' fictif'+(count!==1?'s':'');
-    card.append(icon,name,desc);
+    const arrow=document.createElement('span');arrow.className='tile-arrow';arrow.textContent='↗';arrow.setAttribute('aria-hidden','true');
+    card.append(icon,name,desc,arrow);
     tiles.append(card);
    });
    tiles.hidden=!classes.length;
