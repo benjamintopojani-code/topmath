@@ -1,3 +1,5 @@
+import {groupTeacherNavigation} from './_lib/teacher-navigation.js';
+
 export async function onRequest(context) {
   const response = await context.next();
   const type = response.headers.get('content-type') || '';
@@ -19,7 +21,7 @@ export async function onRequest(context) {
   const headers = new Headers(response.headers);
   headers.set('content-type', 'text/html; charset=utf-8');
 
-  return new Response(patched, {
+  return new Response(groupTeacherNavigation(patched), {
     status: response.status,
     statusText: response.statusText,
     headers
