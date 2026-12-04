@@ -344,7 +344,13 @@ header .topbar-back:focus-visible{outline:3px solid #e39c22;outline-offset:2px}
 #courseDay::first-letter{text-transform:uppercase}
 #coursePeriodBadge{display:grid;place-items:center;min-width:44px;min-height:42px;padding:0 7px;border-radius:8px;background:#e5f0ff;color:#173d72;font-weight:850;font-size:1.65rem;line-height:1}
 .course-lesson{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 8px;align-items:center}
-.course-lesson label{grid-column:1/-1;margin:0}
+.course-lesson-title{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.course-lesson-title label{margin:0}
+.course-lesson-tools{display:flex;align-items:center;gap:5px}
+.course-lesson-tools button{min-width:40px;min-height:40px;margin:0;padding:4px 8px}
+.course-lesson-tools button[aria-pressed="true"]{background:#173d72;color:white}
+#courseLog #courseLesson{box-sizing:border-box;width:100%;height:auto;min-height:3em;padding:.6em .7em;font-size:var(--lesson-size,1.125rem);font-weight:var(--lesson-weight,400);line-height:1.35;overflow:hidden;resize:none}
+.course-lesson > #coursePeriodBadge,.course-lesson > #courseJournalPdf{align-self:start}
 #courseLog .attendance-table-wrap{margin-top:6px}
 
 #courseWeekPanel{box-sizing:border-box;width:100%;padding:12px;border:1px solid #c1d6ed;border-radius:14px}
@@ -638,7 +644,13 @@ function renderCourseLog(view, scheduleClasses){
     '</div>'+
     '<form id="courseEntry" hidden>'+
     '<div class="course-sheet-heading"><p id="courseDay"></p><h2 id="courseTitle" tabindex="-1"></h2></div>'+
-    '<div class="course-lesson"><label for="courseLesson">Leçon du jour</label><span id="coursePeriodBadge"></span><textarea id="courseLesson" rows="1" required></textarea>'+
+    '<div class="course-lesson"><div class="course-lesson-title"><label for="courseLesson">Leçon du jour</label>'+
+    '<div class="course-lesson-tools" role="group" aria-label="Mise en forme de la leçon">'+
+    '<button id="courseLessonSmaller" type="button" aria-label="Réduire la taille du texte" title="Réduire le texte">A−</button>'+
+    '<output id="courseLessonSize" aria-live="polite"></output>'+
+    '<button id="courseLessonLarger" type="button" aria-label="Agrandir la taille du texte" title="Agrandir le texte">A+</button>'+
+    '<button id="courseLessonBold" type="button" aria-label="Gras" aria-pressed="false" title="Gras"><strong>G</strong></button></div></div>'+
+    '<span id="coursePeriodBadge"></span><textarea id="courseLesson" rows="1" required></textarea>'+
     '<button id="courseJournalPdf" type="button" aria-label="Télécharger le journal de classe en PDF" title="Télécharger le journal de classe en PDF">'+
     '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></svg></button></div>'+
     '<div id="courseStudents" class="course-attendance-grid"></div>'+
@@ -658,6 +670,42 @@ function renderCourseLog(view, scheduleClasses){
   const register=$('registerDialog');
   const schoolYearStart=(today.getFullYear()-(today.getMonth()<8?1:0))+'-09-01';
   let selected=null, students=[], roster=[], dirty=false;
+  const lessonSizes=[16,18,20,24,28,32,36];
+  const smaller=$('courseLessonSmaller'), larger=$('courseLessonLarger'), bold=$('courseLessonBold');
+  let lessonSize=18, lessonBold=false;
+  function fitLesson(){
+    if(entry.hidden)return;
+    lesson.style.height='auto';
+    const border=lesson.offsetHeight-lesson.clientHeight;
+    lesson.style.height=(lesson.scrollHeight+border)+'px';
+  }
+  function applyLessonFormat(){
+    lesson.style.setProperty('--lesson-size',(lessonSize/16)+'rem');
+    lesson.style.setProperty('--lesson-weight',lessonBold?'700':'400');
+    $('courseLessonSize').textContent=lessonSize;
+    smaller.disabled=lessonSize===lessonSizes[0];
+    larger.disabled=lessonSize===lessonSizes.at(-1);
+    bold.setAttribute('aria-pressed',String(lessonBold));
+    fitLesson();
+  }
+  function resizeLesson(step){
+    lessonSize=lessonSizes[lessonSizes.indexOf(lessonSize)+step]??lessonSize;
+    dirty=true;
+    applyLessonFormat();
+  }
+  smaller.onclick=()=>resizeLesson(-1);
+  larger.onclick=()=>resizeLesson(1);
+  bold.onclick=()=>{lessonBold=!lessonBold;dirty=true;applyLessonFormat();};
+  lesson.addEventListener('input',fitLesson);
+  if(typeof ResizeObserver==='function'){
+    let lastWidth=0;
+    const observer=new ResizeObserver(([record])=>{
+      const width=record.contentRect.width;
+      if(width!==lastWidth){lastWidth=width;fitLesson();}
+    });
+    observer.observe(lesson);
+  }
+
   const read=key=>{
     const value=JSON.parse(localStorage.getItem(key)||'{}');
     if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Données locales illisibles.');
@@ -703,7 +751,11 @@ function renderCourseLog(view, scheduleClasses){
     try{
       const key=keyFor(), journal=read(journalKey), saved=read(attendanceKey).sessions?.[key];
       const records=saved?.entries||[];
-      lesson.value=journal.entries?.[key]?.title||journal.entries?.[key]?.text||'';
+      const journalEntry=journal.entries?.[key];
+      lesson.value=journalEntry?.title||journalEntry?.text||'';
+      lessonSize=lessonSizes.includes(journalEntry?.lessonSize)?journalEntry.lessonSize:18;
+      lessonBold=journalEntry?.lessonBold===true;
+      applyLessonFormat();
       students=saved
         ? records.map(person=>({id:person.student_id,name:person.name,status:person.status||''}))
         : roster.filter(person=>(selected.ids||[selected.id]).some(id=>String(person.class_id)===String(id)))
@@ -730,7 +782,7 @@ function renderCourseLog(view, scheduleClasses){
       const previous=localStorage.getItem(journalKey);
       const journal=read(journalKey),attendance=read(attendanceKey),key=keyFor(),updated=new Date().toISOString();
       journal.entries??={};attendance.sessions??={};
-      journal.entries[key]={...journal.entries[key],date:courseDate,period:coursePeriod,classe:selected.name,title:lesson.value.trim(),updated};
+      journal.entries[key]={...journal.entries[key],date:courseDate,period:coursePeriod,classe:selected.name,title:lesson.value.trim(),lessonSize,lessonBold,updated};
       attendance.sessions[key]={date:courseDate,period:coursePeriod,classe:selected.name,class_ids:selected.ids||[selected.id],entries,updated};
       const journalData=JSON.stringify(journal),attendanceData=JSON.stringify(attendance);
       localStorage.setItem(journalKey,journalData);
