@@ -21,8 +21,8 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   overflow: visible;
 }
-.teacher-evaluations { position: relative; min-width: 0; }
-.teacher-evaluations summary {
+.teacher-menu { position: relative; min-width: 0; }
+.teacher-menu summary {
   display: flex;
   box-sizing: border-box;
   min-height: 76px;
@@ -40,13 +40,13 @@
   font-weight: 800;
   list-style: none;
 }
-.teacher-evaluations summary::-webkit-details-marker { display: none; }
-.teacher-evaluations summary:hover { border-color: #93caff; }
-.teacher-evaluations:has(button.active) summary {
+.teacher-menu summary::-webkit-details-marker { display: none; }
+.teacher-menu summary:hover { border-color: #93caff; }
+.teacher-menu:has(button.active) summary {
   background: #2267c3;
   border-color: #a8d3ff;
 }
-.teacher-evaluation-options {
+.teacher-menu-options {
   position: absolute;
   z-index: 20;
   top: calc(100% + 6px);
@@ -61,7 +61,13 @@
   background: #132741;
   box-shadow: 0 8px 18px #050d1c55;
 }
-#teacherApp .teacher-evaluation-options button {
+#teacherApp .teacher-menu-options :is(button,a) {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  text-decoration: none;
+  border: 1px solid #47739d;
+  border-radius: 12px;
   min-height: 44px;
   padding: 8px 10px;
   color: white;
@@ -69,8 +75,11 @@
   border-color: #47739d;
   white-space: normal;
 }
-#teacherApp .teacher-evaluation-options button.active { background: #2267c3; }
-.teacher-evaluations summary:focus-visible,
+#teacherApp .teacher-menu-options button.active { background: #2267c3; }
+.teacher-menu:first-child .teacher-menu-options { left: 0; transform: none; }
+.teacher-menu:last-child .teacher-menu-options { left: auto; right: 0; transform: none; }
+.teacher-menu summary:focus-visible,
+.teacher-menu-options a:focus-visible,
 #teacherApp .teacher-tiles button:focus-visible {
   outline: 3px solid #ffd17a;
   outline-offset: 2px;
@@ -78,5 +87,5 @@
 @media (max-width: 520px) {
   #teacherApp .teacher-tiles { gap: 6px; }
   #teacherApp .teacher-tiles > button,
-  .teacher-evaluations summary { font-size: .82rem; padding-inline: 4px; }
+  .teacher-menu summary { font-size: .82rem; padding-inline: 4px; }
 }
