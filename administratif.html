@@ -367,7 +367,7 @@ header .topbar-back:focus-visible{outline:3px solid #e39c22;outline-offset:2px}
 #courseBack{flex:0 0 40px;min-width:40px;min-height:40px;padding:4px;font-size:1.25rem;line-height:1}#courseLog .course-top-actions{align-items:center}
 #courseWeekPanel .attendance-table-wrap{overflow-x:auto}
 #adminClassBanner,#selectedClassActions{display:none!important}
-body:not(.section-page) #adminNav{width:min(900px,100%);margin:clamp(30px,10vh,100px) auto 0;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,2.5vw,24px)}
+body:not(.section-page) #adminNav{width:min(900px,100%);margin:clamp(30px,10vh,100px) auto 0;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,2.5vw,24px)}
 body:not(.section-page) #adminNav .tile{min-height:clamp(190px,28vh,270px);padding:20px 12px;font-size:2rem}
 body:not(.section-page) #adminNav .tile strong{font-size:clamp(1.15rem,3vw,1.55rem)}
 body:not(.section-page) #adminNav .tile small{font-size:.95rem}
@@ -474,6 +474,7 @@ body:not(.section-page) #adminNav .tile small{font-size:.95rem}
 <div class="grid" id="adminNav" aria-label="Rubriques administratives">
  <a class="tile" href="administratif.html?panel=carnet">📖<strong>Carnet de bord</strong><small>Leçon du jour et présences</small></a>
  <a class="tile" data-section-link="rapports" href="rapports.html">📋<strong>Rapports</strong><small>Ouvrir les suivis</small></a>
+ <a class="tile" href="/titulariat-1b"><span aria-hidden="true">🗂️</span><strong>Titulariat 1B</strong><small>Journal et relevé des points</small></a>
 </div>
 <section id="adminToday" class="card" aria-labelledby="adminTodayTitle" hidden>
  <div class="admin-today-heading">
