@@ -21,8 +21,40 @@ const state=()=>({week,students:roster.filter(x=>String(x.class_id)===String(sel
 const record=id=>{let old=rows.find(x=>x.week_start===week&&String(x.student_id)===String(id));return {...{completed:null,signed:null,absent:0,points:0},...old,...pending.get(week+'|'+id),student_id:id}};
 function msg(v,bad=false){$('status').textContent=v;$('status').style.color=bad?'#ac3b32':'#286e55'}
 async function api(url,options){const res=await fetch(url,{credentials:'same-origin',cache:'no-store',...options});const j=await res.json().catch(()=>({}));if(!res.ok||!j.ok)throw Error(j.error||'Erreur du serveur');return j}
-async function loadRoster(){const session=await api('/api/auth/session');if(session.role!=='teacher')throw Error('Accès enseignant requis.');let data=await api('/api/roster');classes=data.classes;roster=data.students;currentYear=data.year?.label||'';if(!classes.length)throw Error('Aucune classe disponible.');$('classSel').innerHTML=classes.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');selected=String(classes.find(c=>/obsb|1b/i.test(c.name))?.id||classes[0].id);$('classSel').value=selected;await loadClass()}
-async function loadClass(){pending.clear();journalPending.clear();const d=await api('/api/titulariat?class_id='+encodeURIComponent(selected));rows=d.records||[];journals=d.journals||[];$('yearBadge').textContent='Année scolaire '+currentYear;render();msg('Données D1 chargées')}
+async function loadRoster(){
+  const session=await api('/api/auth/session');
+  if(session.role!=='teacher')throw Error('Accès enseignant requis : reconnecte-toi depuis Espace enseignant.');
+  const data=await api('/api/roster');
+  classes=(data.classes||[]).filter(c=>c.id!=null);
+  roster=(data.students||[]).filter(s=>s.class_id!=null&&s.student_id!=null);
+  currentYear=data.year?.label||'';
+  if(!classes.length)throw Error('Aucune classe active dans la base D1 pour cette année scolaire.');
+  $('classSel').innerHTML='<option value="">Choisir une classe…</option>'+classes.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');
+  const stored=sessionStorage.getItem('topmath-titulariat-class');
+  const preferred=classes.find(c=>String(c.id)===stored)||classes.find(c=>/^(obsb|1b|observation b)$/i.test(c.name))||classes[0];
+  selected=String(preferred.id);
+  $('classSel').value=selected;
+  $('yearBadge').textContent='Année scolaire '+currentYear+' · '+classes.length+' classes actives';
+  render();
+  await loadClass();
+}
+async function loadClass(){
+  pending.clear();journalPending.clear();rows=[];journals=[];
+  sessionStorage.setItem('topmath-titulariat-class',String(selected));
+  // Ne jamais masquer la liste des élèves si la lecture du titulariat échoue.
+  render();
+  const amount=state().students.length;
+  msg(amount+' élève'+(amount>1?'s':'')+' dans la classe · chargement du relevé…');
+  try {
+    const d=await api('/api/titulariat?class_id='+encodeURIComponent(selected));
+    rows=d.records||[];journals=d.journals||[];
+    render();
+    msg(amount+' élève'+(amount>1?'s':'')+' · données en ligne chargées ✓');
+  }catch(e){
+    render();
+    msg(amount+' élève'+(amount>1?'s':'')+' affiché'+(amount>1?'s':'')+' · relevés indisponibles : '+e.message,true);
+  }
+}
 function render(){const st=state();$('weekLabel').textContent=fmt(week)+' – '+fmt(move(week,6));$('students').innerHTML=st.students.map(p=>{let r=record(p.student_id),id=esc(p.student_id);let name=esc(p.last_name+' '+p.first_name);return '<tr><td class="name" tabindex="0" data-person="'+id+'">'+name+'</td>'+['completed','signed'].map(field=>'<td><button class="toggle '+(r.absent?'':r[field]==='V'?'y':r[field]==='X'?'n':'')+'" data-id="'+id+'" data-field="'+field+'" '+(r.absent?'disabled':'')+'>'+(r.absent?'—':r[field]||'—')+'</button></td>').join('')+'<td><button class="toggle '+(r.absent?'abs':'')+'" data-id="'+id+'" data-field="absent">'+(r.absent?'ABS':'—')+'</button></td><td><select class="points" data-id="'+id+'"><option value="0">0</option>'+Array.from({length:101},(_,i)=>'<option value="'+(-i-1)+'" '+(Number(r.points)===-i-1?'selected':'')+'>−'+(i+1)+'</option>').join('')+'</select></td></tr>'}).join('');
 const weeks=[...new Set([...rows.map(r=>r.week_start),...journals.map(j=>j.week_start)])].sort().reverse();$('history').innerHTML=weeks.length?weeks.map(w=>'<button data-week="'+w+'">'+fmt(w)+' – '+fmt(move(w,6))+'</button>').join(''):'<p>Aucune semaine enregistrée.</p>'}
 function change(id,mutate){let k=week+'|'+id,r=record(id);mutate(r);pending.set(k,r);render();msg('Modifications à enregistrer avec 💾')}
