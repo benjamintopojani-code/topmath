@@ -18,7 +18,7 @@ const move=(w,n)=>{let d=new Date(w+'T12:00:00');d.setDate(d.getDate()+n);return
 const monday=d=>{let x=new Date(d+'T12:00:00');x.setDate(x.getDate()-(x.getDay()+6)%7);return iso(x)};
 let week=monday(iso(new Date())),roster=[],classes=[],selected='',rows=[],journals=[],currentYear='',pending=new Map(),journalDraft={};
 const state=()=>({week,students:roster.filter(x=>String(x.class_id)===String(selected)),records:rows.filter(x=>x.week_start===week)});
-const record=id=>{let old=rows.find(x=>x.week_start===week&&String(x.student_id)===String(id));return {...{completed:null,signed:null,absent:0,points:0},...old,...pending.get(week+'|'+id)}};
+const record=id=>{let old=rows.find(x=>x.week_start===week&&String(x.student_id)===String(id));return {...{completed:null,signed:null,absent:0,points:0},...old,...pending.get(week+'|'+id),student_id:id}};
 function msg(v,bad=false){$('status').textContent=v;$('status').style.color=bad?'#ac3b32':'#286e55'}
 async function api(url,options){const res=await fetch(url,{credentials:'same-origin',cache:'no-store',...options});const j=await res.json().catch(()=>({}));if(!res.ok||!j.ok)throw Error(j.error||'Erreur du serveur');return j}
 async function loadRoster(){const session=await api('/api/auth/session');if(session.role!=='teacher')throw Error('Accès enseignant requis.');let data=await api('/api/roster');classes=data.classes;roster=data.students;currentYear=data.year?.label||'';if(!classes.length)throw Error('Aucune classe disponible.');$('classSel').innerHTML=classes.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');selected=String(classes.find(c=>/obsb|1b/i.test(c.name))?.id||classes[0].id);$('classSel').value=selected;await loadClass()}
