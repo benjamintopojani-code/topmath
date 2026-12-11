@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Top'Math – Prototype Google Sheets (fictif)</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#142c4c;background:#f2f6fc}*{box-sizing:border-box}
+body{margin:0}.wrap{max-width:970px;margin:auto;padding:28px 17px 65px}
+header{background:#102e58;color:white;padding:28px;border-radius:20px}header h1{margin:0 0 6px;font-size:clamp(23px,4vw,36px)}header p{margin:0;line-height:1.55;color:#d4e4f7}
+.warning{margin:18px 0;padding:13px 15px;border-left:4px solid #d88b2d;background:#fff8e9;border-radius:8px;line-height:1.55}
+section{background:white;border:1px solid #d2e0f0;border-radius:16px;padding:20px;margin-top:16px;box-shadow:0 3px 12px #112e5408}
+h2{font-size:19px;margin:0 0 14px}nav{display:flex;gap:7px;flex-wrap:wrap;margin:13px 0}
+button{border:1px solid #c1d5ec;color:#204b7c;background:#f7fbff;border-radius:9px;padding:11px 13px;font:inherit;font-weight:650;cursor:pointer;min-height:44px}
+button[aria-selected="true"]{background:#174d87;color:#fff;border-color:#174d87}
+.actions{display:flex;gap:10px;flex-wrap:wrap}.actions button{background:#155cb4;color:white;border:0}
+table{width:100%;border-collapse:collapse;min-width:580px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e4ecf7;font-size:13px}th{background:#edf4fd;white-space:nowrap}td{word-break:break-word}
+.tablewrap{overflow-x:auto;border:1px solid #d6e3f2;border-radius:10px}p{line-height:1.55}.muted{color:#597088;font-size:13px}#status{font-size:14px;min-height:23px}
+</style></head>
+<body><main class="wrap"><header><h1>Top'Math · Prototype de données</h1><p>Préparation d'une future connexion Google Sheets — démonstration isolée.</p></header>
+<p class="warning"><strong>Données fictives uniquement.</strong> Cette page ne se connecte ni à Google Sheets ni à Cloudflare D1. Aucune information n'est envoyée sur un serveur ou enregistrée dans le navigateur. Ne saisissez aucun nom d'élève réel.</p>
+<section><h2>Structure des six onglets Google Sheets</h2><nav id="tabs" aria-label="Choisir un onglet"></nav><div class="tablewrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><p class="muted" id="sheetInfo"></p></section>
+<section><h2>Simulation de lecture et d'écriture</h2><p>Les boutons ci-dessous modifient seulement une copie fictive en mémoire, effacée lorsque vous fermez la page.</p>
+<div class="actions"><button type="button" id="add">Ajouter une classe fictive</button><button type="button" id="reset">Réinitialiser la démo</button></div><p id="status" role="status" aria-live="polite"></p></section>
+<section><h2>Avant une vraie connexion</h2><p>La connexion Cloudflare → Google nécessitera des autorisations serveur approuvées, un contrôle des rôles et un examen de la protection des données. Le compte Google Éducation ne remplace pas l'autorisation de traitement des données personnelles par l'établissement.</p></section>
+</main><script>
+"use strict";
+const samples={
+CLASSES:{columns:["ID_CLASSE","NOM_CLASSE","PHASE","FILIERE","ANNEE_SCOLAIRE"],rows:[["TEST-C001","Classe Démo A","Phase 1","TEST","2026-2027"]]},
+ELEVES:{columns:["ID_ELEVE","NOM","PRENOM","DATE_NAISSANCE","STATUT"],rows:[["TEST-E001","EXEMPLE","Alice","","ACTIF"]]},
+INSCRIPTION:{columns:["ID_INSCRIPTION","ID_ELEVE","ID_CLASSE","ANNEE_SCOLAIRE","PHASE","STATUT"],rows:[["TEST-I001","TEST-E001","TEST-C001","2026-2027","Phase 1","ACTIF"]]},
+COMPETENCES:{columns:["ID_COMPETENCE","CODE","INTITULE","DOMAINE","PHASE","FILIERE"],rows:[["TEST-N104","N104","Addition posée","Numération","Phase 1","NORMAL"]]},
+EVALUATIONS:{columns:["ID_EVALUATION","ID_ELEVE","ID_COMPETENCE","NUMERO_PASSAGE","DATE_PASSAGE","RESULTAT","STATUT","ANNEE_SCOLAIRE"],rows:[["TEST-V001","TEST-E001","TEST-N104","1","2026-09-10","8/10","EN COURS","2026-2027"]]},
+PROGRESSION:{columns:["ID_PROGRESSION","ID_ELEVE","ID_COMPETENCE","STATUT","DATE_VALIDATION","ANNEE_SCOLAIRE","DERNIERE_MODIFICATION"],rows:[["TEST-P001","TEST-E001","TEST-N104","EN COURS","","2026-2027","2026-09-10"]]}
+};
+const data=JSON.parse(JSON.stringify(samples));
+let active="CLASSES",counter=2;
+const el=id=>document.getElementById(id);
+function render(){
+ el("tabs").replaceChildren(...Object.keys(data).map(name=>{const b=document.createElement("button");b.type="button";b.textContent=name;b.setAttribute("aria-selected",String(name===active));b.onclick=()=>{active=name;render()};return b;}));
+ const h=document.createElement("tr");for(const label of data[active].columns){const th=document.createElement("th");th.textContent=label;h.append(th)}el("thead").replaceChildren(h);
+ const body=el("tbody");body.replaceChildren();for(const row of data[active].rows){const tr=document.createElement("tr");for(const val of row){const td=document.createElement("td");td.textContent=val;tr.append(td)}body.append(tr)}
+ el("sheetInfo").textContent=data[active].rows.length+" ligne(s) fictive(s), aucune donnée réelle.";
+}
+el("add").onclick=()=>{const id="TEST-C"+String(counter++).padStart(3,"0");data.CLASSES.rows.push([id,"Classe fictive "+id,"Phase 1","TEST","2026-2027"]);active="CLASSES";render();el("status").textContent="Classe fictive ajoutée en mémoire : "+id;};
+el("reset").onclick=()=>{for(const k of Object.keys(samples))data[k].rows=samples[k].rows.map(r=>r.slice());counter=2;active="CLASSES";render();el("status").textContent="Démo réinitialisée. Aucun fichier distant modifié.";};
+render();
+</script></body></html>
