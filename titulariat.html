@@ -162,12 +162,11 @@ $('journalPlanningTab').onclick=()=>{
 };
 $('journalSaveInline').onclick=()=>$('saveBtn').click();
 window.addEventListener('resize',()=>{if($('journalDialog').open&&journalScale===1)journalFit()});
-$('journalGrid').addEventListener('dblclick',e=>{const el=e.target.closest('textarea[data-lesson]');if(el)openLessonEditor(el)});
 $('journalGrid').addEventListener('click',e=>{
  const slot=e.target.closest('.slot');
  if(!slot)return;
  const el=slot.querySelector('textarea[data-lesson]');
- if(el&&e.target!==el)openLessonEditor(el);
+ if(el)openLessonEditor(el);
 });
 function openLessonEditor(field){
  editingLesson=field.dataset.lesson;
