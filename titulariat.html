@@ -20,10 +20,40 @@
 #journalContent .planning{min-width:0;grid-template-columns:repeat(5,minmax(0,1fr))}
 #journalContent .slot textarea{resize:none}
 @media(max-width:700px){#journalDialog{width:100vw;height:100dvh;max-height:100dvh;border-radius:0}#journalDialog .modalhead h2{font-size:.86rem}#journalDialog .modalhead{padding:5px 8px}.journal-zoom-controls button{min-height:33px;min-width:32px}}
+
+/* Journal : grille optimisée, toujours 5 jours x 9 périodes sans défilement en vue entière */
+#journalDialog .modalbody{padding:5px;min-height:0}
+#journalViewport{overflow:hidden}
+#journalStage{width:100%!important;height:100%!important}
+#journalContent{position:absolute;inset:0;width:100%!important;height:100%!important;transform:none!important;display:flex;flex-direction:column;min-height:0}
+#journalGrid{flex:1;min-height:0;width:100%;height:100%;grid-template-columns:37px repeat(5,minmax(0,1fr))!important;grid-template-rows:26px repeat(9,minmax(0,1fr));gap:3px!important}
+#journalGrid .day{padding:5px 1px;font-size:clamp(10px,1.3vw,13px);border-radius:4px}
+#journalGrid .period{padding:1px;font-size:12px;border-radius:4px}
+#journalGrid .slot{min-width:0;min-height:0!important;overflow:hidden;padding:2px;display:flex;flex-direction:column;gap:2px;cursor:pointer}
+#journalGrid .course{padding:2px 3px;flex:0 0 auto;line-height:1.13;font-size:clamp(9px,1vw,12px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#journalGrid .slot textarea{flex:1;width:100%;min-height:0;height:100%!important;margin:0;padding:2px 3px;line-height:1.12;resize:none;font-size:clamp(9px,1.05vw,12px);border:1px solid #e0e8ec;background:#fff}
+#journalGrid .slot input[data-subject]{flex:0 0 auto;width:100%;min-height:18px!important;height:20px!important;padding:1px 3px!important;margin:0;font-size:clamp(9px,1vw,12px)!important}
+#journalGrid .slot:focus-within{outline:2px solid #2978b5;outline-offset:-1px}
+#journalPlanningWrap{height:100%;overflow:auto}
+#journalPlanningWrap[hidden],#journalGrid[hidden]{display:none!important}
+#journalContent .planning{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));min-width:0;align-items:start;gap:8px;margin:6px}
+#journalContent .planning label{min-width:0}
+#journalContent .planning textarea{min-height:180px;width:100%;padding:8px}
+.journal-zoom-controls button[aria-pressed=true]{background:#a9def8;color:#153a55}
+#journalZoomValue{min-width:60px}
+#journalEditorDialog{width:min(650px,95vw);max-height:88dvh}
+#journalEditorDialog .modalbody{overflow:auto;display:block;padding:18px}
+#journalEditorDialog textarea{width:100%;min-height:180px;border:1px solid #b0c5d4;border-radius:10px;padding:12px;font-size:17px}
+#journalEditorDialog .edit-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+#journalEditorDialog .edit-actions button{background:#173f55;color:white;border:0;border-radius:8px;min-height:43px;padding:9px 16px}
+#journalDialog .modalhead{flex-wrap:nowrap}
+#journalDialog .modalhead h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:65px}
+@media(max-height:700px){#journalGrid{grid-template-rows:22px repeat(9,minmax(0,1fr))}#journalGrid .course{padding:1px 3px;font-size:10px}#journalGrid .slot{padding:1px;gap:1px}#journalGrid .slot textarea{padding:1px 2px;font-size:10px}}
 </style></head><body>
 <header><a href="administratif.html" title="Retour Administratif">←</a><h1>Relevé des points</h1><select id="classSel" aria-label="Classe"></select><div class="weeks"><button id="prev" title="Semaine précédente">‹</button><strong id="weekLabel"></strong><button id="next" title="Semaine suivante">›</button></div><div class="spacer"></div><button class="topbtn" id="journalBtn" title="Journal de classe">▤</button><button class="topbtn" id="saveBtn" title="Enregistrer la semaine">💾</button><button class="topbtn" id="pdfBtn" title="Télécharger le relevé">↓</button></header>
 <main><div class="toolbar"><span id="yearBadge"></span><span id="status" role="status">Connexion…</span></div><div class="card tablewrap"><table><thead><tr><th>Élève</th><th>Complété</th><th>Signé</th><th>Absent</th><th>Points</th></tr></thead><tbody id="students"></tbody></table></div><div class="card"><strong>Semaines enregistrées</strong><div class="history" id="history"></div></div><div class="card noprint"><button id="allData">Télécharger les données (PDF)</button></div></main>
-<dialog id="journalDialog"><div class="modalhead"><h2 id="journalTitle">Journal de classe</h2><div class="journal-zoom-controls" role="group" aria-label="Zoom du journal"><button id="journalZoomOut" title="Dézoomer" aria-label="Dézoomer">−</button><span id="journalZoomValue">100 %</span><button id="journalZoomIn" title="Zoomer" aria-label="Zoomer">+</button><button id="journalZoomFit" title="Afficher toute la grille sans défilement">Adapter</button><button id="journalSaveInline" title="Enregistrer le journal et les relevés" aria-label="Enregistrer">💾</button></div><button data-close="journalDialog" title="Fermer">×</button></div><div class="modalbody"><div id="journalViewport"><div id="journalStage"><div id="journalContent"><div id="journalGrid" class="journalgrid"></div><div id="planning" class="planning"></div></div></div></div></div></dialog>
+<dialog id="journalDialog"><div class="modalhead"><h2 id="journalTitle">Journal de classe</h2><div class="journal-zoom-controls" role="group" aria-label="Zoom du journal"><button id="journalZoomOut" title="Dézoomer" aria-label="Dézoomer">−</button><span id="journalZoomValue">100 %</span><button id="journalZoomIn" title="Zoomer" aria-label="Zoomer">+</button><button id="journalZoomFit" title="Afficher tout l’horaire sans défilement">Tout voir</button><button id="journalPlanningTab" title="Afficher la planification séparément">Planification</button><button id="journalSaveInline" title="Enregistrer le journal et les relevés" aria-label="Enregistrer">💾</button></div><button data-close="journalDialog" title="Fermer">×</button></div><div class="modalbody"><div id="journalViewport"><div id="journalStage"><div id="journalContent"><div id="journalGrid" class="journalgrid"></div><div id="journalPlanningWrap" hidden><div id="planning" class="planning"></div></div></div></div></div></div></dialog>
+<dialog id="journalEditorDialog"><div class="modalhead"><h2 id="journalEditorTitle">Compléter la période</h2><button data-close="journalEditorDialog" title="Fermer">×</button></div><div class="modalbody"><label for="journalEditorText" style="display:block;font-weight:700;margin-bottom:8px">Leçon / travail</label><textarea id="journalEditorText" placeholder="Indique la leçon ou le travail réalisé"></textarea><div class="edit-actions"><button id="journalEditorDone" type="button">Valider</button></div></div></dialog>
 <dialog id="personDialog"><div class="modalhead"><h2 id="personName">Élève</h2><button data-close="personDialog">×</button></div><div class="modalbody"><svg class="plot" id="plot" viewBox="0 0 760 280" role="img" aria-label="Évolution des points négatifs"></svg><div id="personHistory"></div></div></dialog>
 <footer>Top’Math · Titulariat · Données synchronisées avec Cloudflare D1</footer>
 <script>
@@ -96,28 +126,66 @@ const DAYS=['Lundi','Mardi','Mercredi','Jeudi','Vendredi'];
 const COLORS={'Horticulture':'#9fdda7','Mathématiques':'#87b6f9','Français':'#f8bc73','Piscine':'#f4afcf','Éduc. physique':'#f4afcf','Cuisine':'#ffce94','C-MET':'#f4d0a8','Éducation plastique':'#dfb6ee','Éducation musicale':'#d6b9f1','Carrosserie':'#eec7aa'};
 function openJournal(){let prior=journals.find(j=>j.week_start===week);journalDraft=structuredClone(journalPending.get(week)||prior?.content||{lessons:{},planning:{}});journalDraft.lessons??={};journalDraft.planning??={};journalDraft.subjects??={};$('journalTitle').textContent='Journal · '+fmt(week)+' – '+fmt(move(week,6));const observationB=/^(OBSB|1B|Observation B)$/i.test(classes.find(c=>String(c.id)===String(selected))?.name||'');let html='<div class="day">Période</div>'+DAYS.map(x=>'<div class="day">'+x+'</div>').join('');COURSES.forEach((list,i)=>{html+='<div class="period">'+(i+1)+'</div>';list.forEach((c,j)=>{let key=j+'-'+i,course=observationB?c:(journalDraft.subjects[key]||'');html+='<div class="slot">'+(observationB?(course?'<div class="course" style="background:'+(COLORS[course]||'#dde9eb')+'">'+esc(course)+'</div>':''):'<input data-subject="'+key+'" style="width:100%;border:1px solid #ccdce8;border-radius:5px;padding:4px" placeholder="Matière" value="'+esc(course)+'">')+(observationB&&(!course||course==='Midi'||course.startsWith('Signature'))?'':'<textarea data-lesson="'+key+'" placeholder="Leçon / travail">'+esc(journalDraft.lessons[key]||'')+'</textarea>')+'</div>'})});$('journalGrid').innerHTML=html;$('planning').innerHTML=DAYS.map((d,i)=>'<label>'+d+'<textarea data-plan="'+i+'" placeholder="Devoirs / matériel">'+esc(journalDraft.planning[i]||'')+'</textarea></label>').join('');$('journalDialog').showModal();requestAnimationFrame(journalFit)}
 
-let journalScale=1;
+let journalScale=1,journalView='grid',editingLesson=null;
 function journalApplyScale(scale){
+ // Mode vue entière : toute la grille est affichée sans défilement.
+ // Zoom libre : débloque ponctuellement le défilement pour consulter de plus près.
+ journalScale=Math.max(.65,Math.min(1.6,scale));
  const content=$('journalContent'),stage=$('journalStage'),vp=$('journalViewport');
- journalScale=Math.max(.35,Math.min(1.65,scale));
- content.style.transform='scale('+journalScale+')';
- stage.style.width=Math.ceil(content.offsetWidth*journalScale)+'px';
- stage.style.height=Math.ceil(content.scrollHeight*journalScale)+'px';
+ if(journalScale===1){content.style.setProperty('transform','none','important');stage.style.width='100%';stage.style.height='100%';vp.style.overflow='hidden'}
+ else {
+  content.style.setProperty('transform','scale('+journalScale+')','important');
+  content.style.transformOrigin='top left';
+  stage.style.width=Math.ceil(vp.clientWidth*journalScale)+'px';
+  stage.style.height=Math.ceil(vp.clientHeight*journalScale)+'px';
+  vp.style.overflow='auto';
+ }
  $('journalZoomValue').textContent=Math.round(journalScale*100)+' %';
 }
 function journalFit(){
- const vp=$('journalViewport'),content=$('journalContent');
- if(!$('journalDialog').open||vp.clientWidth===0||vp.clientHeight===0)return;
- const naturalWidth=content.offsetWidth,naturalHeight=content.scrollHeight;
- // 5 px de marge empêchent l'apparition de barres de défilement.
- journalApplyScale(Math.min(1,(vp.clientWidth-5)/naturalWidth,(vp.clientHeight-5)/naturalHeight));
- vp.scrollTop=0;vp.scrollLeft=0;
+ journalView='grid';$('journalGrid').hidden=false;$('journalPlanningWrap').hidden=true;
+ $('journalPlanningTab').setAttribute('aria-pressed','false');
+ $('journalZoomFit').setAttribute('aria-pressed','true');
+ journalApplyScale(1);
+ $('journalViewport').scrollTop=0;$('journalViewport').scrollLeft=0;
 }
-$('journalZoomOut').onclick=()=>journalApplyScale(journalScale-.1);
-$('journalZoomIn').onclick=()=>journalApplyScale(journalScale+.1);
+$('journalZoomOut').onclick=()=>journalApplyScale(Math.round((journalScale-.1)*100)/100);
+$('journalZoomIn').onclick=()=>journalApplyScale(Math.round((journalScale+.1)*100)/100);
 $('journalZoomFit').onclick=journalFit;
+$('journalPlanningTab').onclick=()=>{
+ const planning=journalView!=='planning';
+ journalView=planning?'planning':'grid';
+ $('journalPlanningWrap').hidden=!planning;$('journalGrid').hidden=planning;
+ $('journalPlanningTab').setAttribute('aria-pressed',String(planning));
+ $('journalZoomFit').setAttribute('aria-pressed',String(!planning));
+ journalApplyScale(1);
+};
 $('journalSaveInline').onclick=()=>$('saveBtn').click();
-window.addEventListener('resize',()=>{if($('journalDialog').open)journalFit()});
+window.addEventListener('resize',()=>{if($('journalDialog').open&&journalScale===1)journalFit()});
+$('journalGrid').addEventListener('dblclick',e=>{const el=e.target.closest('textarea[data-lesson]');if(el)openLessonEditor(el)});
+$('journalGrid').addEventListener('click',e=>{
+ const slot=e.target.closest('.slot');
+ if(!slot)return;
+ const el=slot.querySelector('textarea[data-lesson]');
+ if(el&&e.target!==el)openLessonEditor(el);
+});
+function openLessonEditor(field){
+ editingLesson=field.dataset.lesson;
+ const slot=field.closest('.slot'),title=slot.querySelector('.course')?.textContent||
+ slot.querySelector('input[data-subject]')?.value||'Cours';
+ $('journalEditorTitle').textContent=title+' · Compléter';
+ $('journalEditorText').value=field.value;
+ $('journalEditorDialog').showModal();
+ $('journalEditorText').focus();
+}
+$('journalEditorDone').onclick=()=>{
+ if(editingLesson===null)return;
+ const value=$('journalEditorText').value;
+ const field=[...$('journalGrid').querySelectorAll('textarea[data-lesson]')].find(x=>x.dataset.lesson===editingLesson);
+ if(field){field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}))}
+ $('journalEditorDialog').close();editingLesson=null;
+};
+
 
 $('journalBtn').onclick=openJournal;
 $('journalDialog').addEventListener('input',e=>{if(e.target.dataset.lesson!==undefined)journalDraft.lessons[e.target.dataset.lesson]=e.target.value;if(e.target.dataset.subject!==undefined)journalDraft.subjects[e.target.dataset.subject]=e.target.value;if(e.target.dataset.plan!==undefined)journalDraft.planning[e.target.dataset.plan]=e.target.value;journalPending.set(week,structuredClone(journalDraft));msg('Journal modifié : enregistrer avec 💾')});
