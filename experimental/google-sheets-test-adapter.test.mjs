@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readDemoClasses, addDemoClass } from './google-sheets-test-adapter.mjs';
 
-const id = "1CXktuHSUgLPTnM4X3lSbfQ0N_SP4GnzoRA6dfBPHUQ0";
+const id = "FAKE_TEST_SPREADSHEET_ID_0123456789ABCDEF";
 const token = "test-token-valid-but-not-real-00000000000";
 const auth = async () => token;
 
