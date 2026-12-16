@@ -1,0 +1,47 @@
+const testRange = "'Feuille 1'!A1:B50";
+const spreadsheetIdPattern = /^[A-Za-z0-9_-]{20,150}$/;
+
+function result(status, body) {
+  return Response.json(body, {
+    status,
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+
+// Deploy as a private Worker with no routes, workers.dev or preview URLs.
+// Bind GOOGLE_SHEETS to the federated service account for the test spreadsheet.
+export default {
+  async fetch(request, env) {
+    if (new URL(request.url).pathname !== "/check" || request.method !== "GET") {
+      return result(404, { ok: false });
+    }
+
+    const { GOOGLE_SHEETS: google, TEST_SPREADSHEET_ID: spreadsheetId } = env;
+    if (typeof google?.fetch !== "function" || !spreadsheetIdPattern.test(spreadsheetId ?? "")) {
+      return result(503, { ok: false, code: "missing_test_configuration" });
+    }
+
+    const url = new URL(
+      "https://sheets.googleapis.com/v4/spreadsheets/" + spreadsheetId + "/values/" +
+      encodeURIComponent(testRange),
+    );
+
+    try {
+      const response = await google.fetch(url, { redirect: "error" });
+      if (!response.ok) {
+        return result(502, { ok: false, code: "sheets_request_failed", upstreamStatus: response.status });
+      }
+      const { values } = await response.json();
+      const [header, ...rows] = Array.isArray(values) ? values : [];
+      if (header?.[0] !== "ID_CLASSE" || header?.[1] !== "NOM_CLASSE") {
+        return result(502, { ok: false, code: "unexpected_test_columns" });
+      }
+      const found = rows.some(row => row?.[0] === "TEST001" && typeof row[1] === "string" && row[1].trim());
+      return found
+        ? result(200, { ok: true, testRowFound: true })
+        : result(404, { ok: false, code: "test_row_missing" });
+    } catch {
+      return result(502, { ok: false, code: "sheets_connection_failed" });
+    }
+  },
+};
