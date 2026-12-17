@@ -26,11 +26,13 @@ const worker = {
       encodeURIComponent(testRange),
     );
 
+    let stage = "federated_fetch";
     try {
-      const response = await google.fetch(url.href, { redirect: "error" });
+      const response = await google.fetch(url.href, { redirect: "manual" });
       if (!response.ok) {
         return result(502, { ok: false, code: "sheets_request_failed", upstreamStatus: response.status });
       }
+      stage = "sheets_response";
       const { values } = await response.json();
       const [header, ...rows] = Array.isArray(values) ? values : [];
       if (header?.[0] !== "ID_CLASSE" || header?.[1] !== "NOM_CLASSE") {
@@ -43,9 +45,11 @@ const worker = {
     } catch (error) {
       const knownCodes = /^(gcp_(?:identity_provider_invalid|exchange_denied|impersonation_denied|delegation_denied|unavailable|host_not_allowed))\b/;
       const message = error instanceof Error ? error.message : "";
-      const code = message.match(knownCodes)?.[1];
+      const code = message.match(knownCodes)?.[1] ??
+        (/^authorization_error\b/.test(message) ? "authorization_error" : undefined);
       return result(502, {
         ok: false,
+        stage,
         code: code ?? (error instanceof TypeError ? "sheets_binding_type_error" : "sheets_connection_failed"),
       });
     }
