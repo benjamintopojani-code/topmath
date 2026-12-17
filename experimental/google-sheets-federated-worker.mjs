@@ -1,4 +1,7 @@
 const testRange = "'Feuille 1'!A1:B50";
+const writeTab = "TOPMATH_TEST_ECRITURE";
+const writeSheetId = 1742113389;
+const writeRow = ["TOPMATH_TEST_WRITE", "Classe fictive"];
 const spreadsheetIdPattern = /^[A-Za-z0-9_-]{20,150}$/;
 
 function result(status, body) {
@@ -6,6 +9,51 @@ function result(status, body) {
     status,
     headers: { "Cache-Control": "no-store" },
   });
+}
+
+// Creates a new tab and its first row atomically. An existing tab is never overwritten.
+async function verifyWrite(google, spreadsheetId) {
+  const base = "https://sheets.googleapis.com/v4/spreadsheets/" + spreadsheetId;
+  const range = encodeURIComponent("'" + writeTab + "'!A1:B1");
+  const readBack = () => google.fetch(base + "/values/" + range, { redirect: "manual" });
+  async function checkRow(response) {
+    const row = (await response.json()).values?.[0];
+    const verified = row?.[0] === writeRow[0] && row?.[1] === writeRow[1];
+    return verified
+      ? result(200, { ok: true, writeVerified: true })
+      : result(409, { ok: false, code: "unexpected_write_test_row" });
+  }
+
+  const existing = await readBack();
+  if (existing.ok) return checkRow(existing);
+  if (existing.status !== 400) {
+    return result(502, { ok: false, code: "write_test_read_failed", upstreamStatus: existing.status });
+  }
+
+  const write = await google.fetch(base + ":batchUpdate", {
+    method: "POST",
+    redirect: "manual",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      requests: [
+        { addSheet: { properties: { title: writeTab, sheetId: writeSheetId } } },
+        { updateCells: {
+          start: { sheetId: writeSheetId, rowIndex: 0, columnIndex: 0 },
+          rows: [{ values: writeRow.map(stringValue => ({ userEnteredValue: { stringValue } })) }],
+          fields: "userEnteredValue",
+        } },
+      ],
+    }),
+  });
+  // A concurrent invocation may have created the same test tab first.
+  if (!write.ok && write.status !== 400) {
+    return result(502, { ok: false, code: "write_test_create_failed", upstreamStatus: write.status });
+  }
+
+  const read = await readBack();
+  return read.ok
+    ? checkRow(read)
+    : result(502, { ok: false, code: "write_test_verification_failed", upstreamStatus: read.status });
 }
 
 // Deploy as a private Worker with no routes, workers.dev or preview URLs.
@@ -39,6 +87,10 @@ const worker = {
         return result(502, { ok: false, code: "unexpected_test_columns" });
       }
       const found = rows.some(row => row?.[0] === "TEST001" && typeof row[1] === "string" && row[1].trim());
+      if (found && env.TEST_MODE === "write") {
+        stage = "sheets_write_verification";
+        return await verifyWrite(google, spreadsheetId);
+      }
       return found
         ? result(200, { ok: true, testRowFound: true })
         : result(404, { ok: false, code: "test_row_missing" });
