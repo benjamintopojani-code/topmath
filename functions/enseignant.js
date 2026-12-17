@@ -1,4 +1,5 @@
 import {groupTeacherNavigation} from './_lib/teacher-navigation.js';
+import {isSheetsPreview,previewTeacherHtml} from './_lib/sheets-preview.js';
 
 export async function onRequest(context) {
   const response = await context.next();
@@ -21,7 +22,18 @@ export async function onRequest(context) {
   const headers = new Headers(response.headers);
   headers.set('content-type', 'text/html; charset=utf-8');
 
-  return new Response(groupTeacherNavigation(patched), {
+  let page = groupTeacherNavigation(patched);
+  if (isSheetsPreview(context.env)) {
+    try {
+      page = previewTeacherHtml(page);
+    } catch {
+      return new Response('Aperçu enseignant indisponible.', { status:503 });
+    }
+    headers.set('Cache-Control', 'no-store');
+    headers.delete('Content-Length');
+  }
+
+  return new Response(page, {
     status: response.status,
     statusText: response.statusText,
     headers
