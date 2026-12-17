@@ -4,9 +4,24 @@ import { onRequestGet as readPedagogy } from "../functions/api/pedagogy.js";
 import { onRequestGet as readSession } from "../functions/api/auth/session.js";
 import { onRequestPost as teacherLogin } from "../functions/api/auth/teacher-login.js";
 import { onRequestPost as logout } from "../functions/api/auth/logout.js";
+import { jsonResponse } from "../functions/_lib/auth.js";
+
+async function addAtelierStudent({ env }) {
+  if (!env.TOPMATH_SHEETS_WRITE) {
+    return jsonResponse({ ok: false, error: "Écriture de test indisponible." }, 503);
+  }
+  try {
+    const result = await env.TOPMATH_SHEETS_WRITE.addAtelierDemoStudent();
+    if (result?.ok !== true) throw new Error("Unconfirmed test write");
+    return jsonResponse({ ok: true });
+  } catch {
+    return jsonResponse({ ok: false, error: "L’ajout dans Google Sheets n’a pas pu être vérifié." }, 502);
+  }
+}
 
 const handlers = new Map([
   ["GET /api/pedagogy", readPedagogy],
+  ["POST /api/sheets-preview/atelier-student", addAtelierStudent],
   ["GET /api/auth/session", readSession],
   ["POST /api/auth/teacher-login", teacherLogin],
   ["POST /api/auth/logout", logout],

@@ -25,7 +25,7 @@ export async function onRequest(context) {
   let page = groupTeacherNavigation(patched);
   if (isSheetsPreview(context.env)) {
     try {
-      page = previewTeacherHtml(page);
+      page = previewTeacherHtml(page, Boolean(context.env.TOPMATH_SHEETS_WRITE));
     } catch {
       return new Response('Aperçu enseignant indisponible.', { status:503 });
     }

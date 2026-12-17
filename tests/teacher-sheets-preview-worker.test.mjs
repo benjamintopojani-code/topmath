@@ -43,3 +43,24 @@ test("l’API du Worker isolé requiert une session enseignant", async () => {
   assert.equal(response.status, 200);
   assert.equal((await response.json()).students[0].student_id, "demo-lou");
 });
+
+test("seul un enseignant connecté peut déclencher l’ajout de test depuis cet aperçu", async () => {
+  let additions = 0;
+  const bindings = {
+    ...env,
+    TOPMATH_SHEETS_WRITE: { async addAtelierDemoStudent() { additions++; return { ok: true }; } },
+  };
+  const add = (cookie, requestOrigin = origin) => worker.fetch(new Request(origin + "/api/sheets-preview/atelier-student", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: requestOrigin, Cookie: cookie ?? "" },
+    body: "{}",
+  }), bindings);
+  const teacher = (await createSessionCookie(env, "prof", "teacher")).split(";")[0];
+  const student = (await createSessionCookie(env, "demo-lou", "student")).split(";")[0];
+  assert.equal((await add()).status, 401);
+  assert.equal((await add(student)).status, 403);
+  assert.equal((await add(teacher, "https://another.example")).status, 403);
+  assert.equal(additions, 0);
+  assert.equal((await add(teacher)).status, 200);
+  assert.equal(additions, 1);
+});

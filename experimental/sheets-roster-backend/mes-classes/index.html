@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mes classes · Top’Math</title>
+  <script type="module" src="./mes-classes.js"></script>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #edf2fb; color: #172640; font: 1rem/1.5 system-ui, sans-serif }
+    header { background: #162848; color: white; padding: 1.15rem max(1.25rem, calc((100% - 68rem)/2)); font-size: 1.15rem; font-weight: 750 }
+    main { max-width: 70.5rem; margin: auto; padding: clamp(1.25rem, 5vw, 3rem) 1.25rem }
+    h1 { font-size: clamp(2rem, 6vw, 3.25rem); margin: 0; line-height: 1.1; letter-spacing: -.04em }
+    h2 { margin: 0 }
+    p { margin: .4rem 0 1.4rem; color: #445675 }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem }
+    button { font: inherit; min-height: 48px; color: inherit; cursor: pointer }
+    .tile, .panel { border: 1px solid #cbd6e8; border-radius: 1.15rem; padding: 1.25rem; background: white; text-align: left; box-shadow: 0 5px 15px #13274e0b }
+    .tile { display: grid; gap: .45rem; min-height: 8rem }
+    .tile strong { color: #153772; font-size: 1.25rem }
+    .tile:hover { border-color: #375cb3 }
+    :focus-visible { outline: 3px solid #375cb3; outline-offset: 3px }
+    ul { list-style: none; padding: 0; margin: .4rem 0 0 }
+    li { border-top: 1px solid #dfe6f2; padding: .8rem 0 }
+    .back { border: 0; background: transparent; padding: 0; color: #224d9b; font-weight: 700 }
+    form { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #dfe6f2 }
+    form label { display: block; font-weight: 700 }
+    form input, form button { display: block; min-height: 48px; margin: .5rem 0; padding: .5rem .85rem; border-radius: .55rem; font: inherit }
+    form input { width: min(100%, 22rem); border: 1px solid #788baa }
+    form button { background: #224d9b; color: white; border: 1px solid #224d9b; font-weight: 700 }
+    form button:disabled { opacity: .65; cursor: wait }
+    [hidden] { display: none !important }
+  </style>
+</head>
+<body>
+  <header>Top’Math · Espace enseignant de test</header>
+  <main>
+    <h1>Mes classes</h1>
+    <p id="status" role="status">Chargement des classes fictives…</p>
+    <div id="classes" class="tiles"></div>
+    <section id="details" class="panel" aria-labelledby="class-title" hidden>
+      <button type="button" class="back" id="back">← Toutes les classes</button>
+      <h2 id="class-title" tabindex="-1"></h2>
+      <ul id="students"></ul>
+      <form id="add-student" hidden>
+        <label for="write-key">Code d’écriture du test</label>
+        <input id="write-key" type="password" maxlength="64" required autocomplete="off" spellcheck="false">
+        <button type="submit">Ajouter Lou Simulation</button>
+      </form>
+      <p id="add-result" role="status" hidden></p>
+    </section>
+  </main>
+</body>
+</html>

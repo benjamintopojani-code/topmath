@@ -8,6 +8,7 @@ const demoStudents = [
   ["DEMO-1", "Noé", "Démo", "demo-noe"],
   ["DEMO-2", "Lina", "Fictive", "demo-lina"],
   ["DEMO-1", "Lou", "Simulation", "demo-lou"],
+  ["DEMO-2", "Mila", "Démonstration", "demo-mila"],
 ];
 
 export function isSheetsPreview(env) {
@@ -62,7 +63,7 @@ export async function fetchSheetsPreview(binding) {
   };
 }
 
-export function previewTeacherHtml(html) {
+export function previewTeacherHtml(html, writeEnabled = false) {
   const marker = "    // Mes classes est le noyau";
   if (!html.includes(marker)) throw new Error("Missing teacher initialization");
   const style = `<style>
@@ -84,6 +85,39 @@ export function previewTeacherHtml(html) {
       if (!roster.ok || roster.source !== 'Google Sheets') throw new Error('Classeur de test indisponible');
       D1_PEDAGOGICAL_ROSTER = roster;
       renderClasses();
+      if (${writeEnabled} && roster.classes.some(classroom => classroom.id === 'DEMO-2') &&
+          !roster.students.some(student => student.student_id === 'demo-mila')) {
+        const home = document.getElementById('classesHomeView');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'secondary';
+        button.textContent = 'Ajouter Mila Démonstration à Atelier Démo';
+        const feedback = document.createElement('p');
+        feedback.setAttribute('role', 'status');
+        home.append(button, feedback);
+        button.onclick = async () => {
+          button.disabled = true;
+          feedback.textContent = 'Enregistrement dans Google Sheets…';
+          try {
+            const write = await fetch('/api/sheets-preview/atelier-student', {
+              method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'
+            });
+            if (!write.ok) throw new Error('Écriture indisponible');
+            const refresh = await fetch('/api/pedagogy', {cache:'no-store'});
+            const data = await refresh.json();
+            if (!refresh.ok || !data.ok || !data.students.some(student => student.student_id === 'demo-mila')) {
+              throw new Error('Écriture non confirmée');
+            }
+            D1_PEDAGOGICAL_ROSTER = data;
+            renderClasses();
+            feedback.textContent = 'Mila Démonstration apparaît dans Atelier Démo après relecture de Google Sheets.';
+            button.remove();
+          } catch {
+            feedback.textContent = 'Ajout non confirmé. Tu peux réessayer.';
+            button.disabled = false;
+          }
+        };
+      }
     }).catch(() => {
       label.textContent = 'Classeur de test indisponible. Recharge la page pour réessayer.';
     });

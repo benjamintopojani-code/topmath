@@ -3,6 +3,7 @@ import {isSheetsPreview} from './_lib/sheets-preview.js';
 
 const SHEETS_PREVIEW_ROUTES = new Map([
   ['/api/pedagogy', 'GET'],
+  ['/api/sheets-preview/atelier-student', 'POST'],
   ['/api/auth/session', 'GET'],
   ['/api/auth/teacher-login', 'POST'],
   ['/api/auth/logout', 'POST'],

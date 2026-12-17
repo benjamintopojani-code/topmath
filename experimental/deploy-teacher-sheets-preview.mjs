@@ -13,6 +13,7 @@ const assets = "teacher-sheets-preview-assets";
 const account = "f4dc026fbbc55fa0ef74f5ef932c8fcf";
 const wrangler = "npx --yes wrangler@4.175.0";
 const site = "https://" + worker + ".benjamin-topojani.workers.dev";
+const update = process.argv.includes("--activer-ajout");
 
 function run(args, capture = false) {
   const result = spawnSync(wrangler + " " + args, {
@@ -89,9 +90,21 @@ async function main() {
     preview_urls: false,
     vars: { TOPMATH_SHEETS_PREVIEW: "1" },
     assets: { directory: assets, binding: "ASSETS", run_worker_first: true, html_handling: "none" },
-    services: [{ binding: "TOPMATH_SHEETS_DEMO", service: "topmath-sheets-test" }],
+    services: [
+      { binding: "TOPMATH_SHEETS_DEMO", service: "topmath-sheets-test" },
+      ...(update ? [{
+        binding: "TOPMATH_SHEETS_WRITE", service: "topmath-sheets-test", entrypoint: "TeacherRosterWriter",
+      }] : []),
+    ],
     d1_databases: [{ binding: "DB", database_name: database, database_id: databaseId }],
   }, null, 2));
+
+  if (update) {
+    run("deploy --config experimental/sheets-roster-backend/wrangler.jsonc");
+    run("deploy --config " + configFile);
+    console.log("Ouvre l’aperçu avec le même mot de passe enseignant : " + site + "/enseignant");
+    return;
+  }
 
   const password = randomBytes(10).toString("hex").match(/.{5}/g).join("-");
   const salt = randomBytes(16);
