@@ -27,7 +27,7 @@ const worker = {
     );
 
     try {
-      const response = await google.fetch(url, { redirect: "error" });
+      const response = await google.fetch(url.href, { redirect: "error" });
       if (!response.ok) {
         return result(502, { ok: false, code: "sheets_request_failed", upstreamStatus: response.status });
       }
@@ -40,8 +40,14 @@ const worker = {
       return found
         ? result(200, { ok: true, testRowFound: true })
         : result(404, { ok: false, code: "test_row_missing" });
-    } catch {
-      return result(502, { ok: false, code: "sheets_connection_failed" });
+    } catch (error) {
+      const knownCodes = /^(gcp_(?:identity_provider_invalid|exchange_denied|impersonation_denied|delegation_denied|unavailable|host_not_allowed))\b/;
+      const message = error instanceof Error ? error.message : "";
+      const code = message.match(knownCodes)?.[1];
+      return result(502, {
+        ok: false,
+        code: code ?? (error instanceof TypeError ? "sheets_binding_type_error" : "sheets_connection_failed"),
+      });
     }
   },
   async scheduled(event, env) {
