@@ -1,0 +1,32 @@
+{
+  "name": "topmath-sheets-test",
+  "account_id": "f4dc026fbbc55fa0ef74f5ef932c8fcf",
+  "main": "mes-classes-worker.mjs",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true
+  },
+  "federated_credentials": [
+    {
+      "binding": "GOOGLE_SHEETS",
+      "provider": "gcp",
+      "workload_identity_provider": "projects/1009333067421/locations/global/workloadIdentityPools/topmath-cloudflare-test/providers/cloudflare-workers-topmath-test",
+      "service_account": "topmath-sheets-connector@temporal-tensor-517414-a9.iam.gserviceaccount.com",
+      "scopes": [
+        "https://www.googleapis.com/auth/spreadsheets.readonly"
+      ]
+    }
+  ],
+  "assets": {
+    "directory": "./mes-classes",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "triggers": {
+    "crons": []
+  }
+}
