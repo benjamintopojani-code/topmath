@@ -23,6 +23,12 @@
     ul { list-style: none; padding: 0; margin: .4rem 0 0 }
     li { border-top: 1px solid #dfe6f2; padding: .8rem 0 }
     .back { border: 0; background: transparent; padding: 0; color: #224d9b; font-weight: 700 }
+    form { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #dfe6f2 }
+    form label { display: block; font-weight: 700 }
+    form input, form button { display: block; min-height: 48px; margin: .5rem 0; padding: .5rem .85rem; border-radius: .55rem; font: inherit }
+    form input { width: min(100%, 22rem); border: 1px solid #788baa }
+    form button { background: #224d9b; color: white; border: 1px solid #224d9b; font-weight: 700 }
+    form button:disabled { opacity: .65; cursor: wait }
     [hidden] { display: none !important }
   </style>
 </head>
@@ -36,6 +42,12 @@
       <button type="button" class="back" id="back">← Toutes les classes</button>
       <h2 id="class-title" tabindex="-1"></h2>
       <ul id="students"></ul>
+      <form id="add-student" hidden>
+        <label for="write-key">Code d’écriture du test</label>
+        <input id="write-key" type="password" maxlength="64" required autocomplete="off" spellcheck="false">
+        <button type="submit">Ajouter Lou Simulation</button>
+      </form>
+      <p id="add-result" role="status" hidden></p>
     </section>
   </main>
 </body>

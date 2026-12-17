@@ -1,6 +1,9 @@
-const spreadsheetId = "1CXktuHSUgLPTnM4X3lSbfQ0N_SP4GnzoRA6dfBPHUQ0";
-const range = "'TOPMATH_DEMO_CLASSES'!A1:E20";
+const spreadsheet = "https://sheets.googleapis.com/v4/spreadsheets/1CXktuHSUgLPTnM4X3lSbfQ0N_SP4GnzoRA6dfBPHUQ0";
+const rosterRange = "'TOPMATH_DEMO_CLASSES'!A1:E20";
+const additionTab = "TOPMATH_DEMO_AJOUT";
+const additionSheetId = 1742113390;
 const columns = ["ID_CLASSE", "NOM_CLASSE", "PHASE", "PRENOM_FICTIF", "NOM_FICTIF"];
+const additionRow = ["DEMO-1", "Observation Démo", "Observation", "Lou", "Simulation"];
 const demoRows = new Set([
   JSON.stringify(["DEMO-1", "Observation Démo", "Observation", "Camille", "Exemple"]),
   JSON.stringify(["DEMO-1", "Observation Démo", "Observation", "Noé", "Démo"]),
@@ -14,7 +17,7 @@ function json(body, status = 200) {
   });
 }
 
-export function previewRoster(values) {
+export function previewRoster(values, added = false) {
   const [header, ...rows] = values;
   if (JSON.stringify(header) !== JSON.stringify(columns)) {
     throw new Error("invalid_demo_header");
@@ -23,10 +26,10 @@ export function previewRoster(values) {
   const students = [];
   const seen = new Set();
 
-  for (const row of rows) {
+  for (const row of added ? [...rows, additionRow] : rows) {
     if (row.length === 0) continue;
     const key = JSON.stringify(row);
-    if (!demoRows.has(key) || seen.has(key)) {
+    if ((!demoRows.has(key) && row !== additionRow) || seen.has(key)) {
       throw new Error("invalid_demo_row");
     }
     seen.add(key);
@@ -51,18 +54,84 @@ export function previewRoster(values) {
   };
 }
 
+function readRange(google, range) {
+  return google.fetch(spreadsheet + "/values/" + encodeURIComponent(range), { redirect: "manual" });
+}
+
+async function readAddition(google) {
+  const response = await readRange(google, "'" + additionTab + "'!A1:E2");
+  if (response.status === 400) return false;
+  if (!response.ok) throw new Error("addition_read_failed");
+  const { values } = await response.json();
+  if (JSON.stringify(values) !== JSON.stringify([columns, additionRow])) {
+    throw new Error("invalid_addition_tab");
+  }
+  return true;
+}
+
+async function addDemoStudent(google) {
+  const response = await google.fetch(spreadsheet + ":batchUpdate", {
+    method: "POST",
+    redirect: "manual",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      requests: [
+        { addSheet: { properties: { title: additionTab, sheetId: additionSheetId } } },
+        { updateCells: {
+          start: { sheetId: additionSheetId, rowIndex: 0, columnIndex: 0 },
+          rows: [columns, additionRow].map(row => ({
+            values: row.map(stringValue => ({ userEnteredValue: { stringValue } })),
+          })),
+          fields: "userEnteredValue",
+        } },
+      ],
+    }),
+  });
+  // A concurrent request may have already created the tab. Verify its exact contents.
+  if ((!response.ok && response.status !== 400) || !await readAddition(google)) {
+    throw new Error("addition_write_failed");
+  }
+}
+
+async function canWrite(request, secret) {
+  const authorization = request.headers.get("Authorization");
+  if (request.headers.get("Origin") !== new URL(request.url).origin ||
+      !authorization?.startsWith("Bearer ") || authorization.length > 200) return false;
+  const encode = new TextEncoder();
+  const expected = new Uint8Array(await crypto.subtle.digest("SHA-256", encode.encode(secret)));
+  const actual = new Uint8Array(await crypto.subtle.digest("SHA-256", encode.encode(authorization.slice(7))));
+  let difference = 0;
+  for (let index = 0; index < expected.length; index++) difference |= expected[index] ^ actual[index];
+  return difference === 0;
+}
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
-    if (pathname !== "/api/roster") return env.ASSETS.fetch(request);
-    if (request.method !== "GET") return json({ ok: false }, 405);
+    const writing = pathname === "/api/demo-student";
+    if (!writing && pathname !== "/api/roster") return env.ASSETS.fetch(request);
+    if (request.method !== (writing ? "POST" : "GET")) return json({ ok: false }, 405);
+
+    const writeEnabled = env.DEMO_WRITE_ENABLED === "true" && /^[a-f0-9]{64}$/.test(env.TOPMATH_DEMO_WRITE_KEY ?? "");
+    if (writing && !writeEnabled) return json({ ok: false, code: "demo_write_disabled" }, 503);
+    if (writing && !await canWrite(request, env.TOPMATH_DEMO_WRITE_KEY)) {
+      return json({ ok: false, code: "demo_write_forbidden" }, 403);
+    }
+
     try {
-      const url = "https://sheets.googleapis.com/v4/spreadsheets/" + spreadsheetId + "/values/" +
-        encodeURIComponent(range);
-      const response = await env.GOOGLE_SHEETS.fetch(url, { redirect: "manual" });
+      const google = env.GOOGLE_SHEETS;
+      const response = await readRange(google, rosterRange);
       if (!response.ok) return json({ ok: false, code: "demo_sheet_unavailable" }, 502);
       const { values } = await response.json();
-      return json(previewRoster(values));
+      const roster = previewRoster(values);
+      const hasObservation = roster.classes.some(classroom => classroom.id === additionRow[0]);
+      let added = hasObservation && await readAddition(google);
+      if (writing && !hasObservation) return json({ ok: false, code: "demo_class_missing" }, 409);
+      if (writing && !added) {
+        await addDemoStudent(google);
+        added = true;
+      }
+      return json({ ...(added ? previewRoster(values, true) : roster), canAddDemoStudent: writeEnabled && hasObservation && !added });
     } catch {
       return json({ ok: false, code: "demo_roster_unavailable" }, 502);
     }
