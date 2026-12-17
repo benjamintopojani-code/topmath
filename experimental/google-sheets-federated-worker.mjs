@@ -10,7 +10,7 @@ function result(status, body) {
 
 // Deploy as a private Worker with no routes, workers.dev or preview URLs.
 // Bind GOOGLE_SHEETS to the federated service account for the test spreadsheet.
-export default {
+const worker = {
   async fetch(request, env) {
     if (new URL(request.url).pathname !== "/check" || request.method !== "GET") {
       return result(404, { ok: false });
@@ -44,4 +44,15 @@ export default {
       return result(502, { ok: false, code: "sheets_connection_failed" });
     }
   },
+  async scheduled(event, env) {
+    const expires = Date.parse(env.TEST_UNTIL ?? "");
+    if (!Number.isFinite(expires) || event.scheduledTime >= expires || Date.now() >= expires) {
+      return;
+    }
+    const response = await worker.fetch(new Request("https://internal/check"), env);
+    const status = await response.json();
+    console.log("TOPMATH_SHEETS_CHECK", JSON.stringify({ status: response.status, ...status }));
+  },
 };
+
+export default worker;
