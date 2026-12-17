@@ -25,7 +25,7 @@ async function ensureOfficialCompetencies(db) {
 export async function onRequestGet(context) {
   if (isSheetsPreview(context.env)) {
     try {
-      return Response.json(await fetchSheetsPreview(context.env.TOPMATH_SHEETS_DEMO));
+      return Response.json(await fetchSheetsPreview(context.env.TOPMATH_SHEETS_DEMO, context.env.TOPMATH_SHEETS_STUDENT_HASH ? context.env.TOPMATH_SHEETS_WRITE : undefined));
     } catch {
       return Response.json({ ok:false, error:'Classeur de test indisponible.' }, { status:502 });
     }

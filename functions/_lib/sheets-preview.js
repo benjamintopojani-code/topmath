@@ -1,3 +1,5 @@
+import { competency, readEvaluations, rows, studentId } from "./demo-evaluations.js";
+
 const demoClasses = new Map([
   ["DEMO-1", { name: "Observation Démo", phase: "Observation" }],
   ["DEMO-2", { name: "Atelier Démo", phase: "Phase 2" }],
@@ -15,7 +17,7 @@ export function isSheetsPreview(env) {
   return env?.TOPMATH_SHEETS_PREVIEW === "1";
 }
 
-export async function fetchSheetsPreview(binding) {
+export async function fetchSheetsPreview(binding, evaluationBinding) {
   if (!binding) throw new Error("Missing test service binding");
   const response = await binding.fetch("https://topmath-sheets-demo.internal/api/roster");
   if (!response.ok) throw new Error("Test roster unavailable");
@@ -50,20 +52,27 @@ export async function fetchSheetsPreview(binding) {
     });
   }
 
+  const incoming = students.has(studentId) && evaluationBinding
+    ? await evaluationBinding.readDemoEvaluations()
+    : [];
+  const evaluations = incoming.length ? readEvaluations([rows[0], ...incoming.map(row => [
+    row.student_id, row.code, String(row.evaluation_no), row.evaluation_date,
+  ])]) : [];
+
   return {
     ok: true,
     source: "Google Sheets",
     year: { id: "demo", label: "2026–2027" },
     classes: [...classes.values()],
     students: [...students.values()],
-    competencies: [],
-    evaluations: [],
+    competencies: evaluations.length ? [competency] : [],
+    evaluations,
     schedules: [],
     exceptions: [],
   };
 }
 
-export function previewTeacherHtml(html, writeEnabled = false) {
+export function previewTeacherHtml(html, writeEnabled = false, studentEnabled = false) {
   const marker = "    // Mes classes est le noyau";
   if (!html.includes(marker)) throw new Error("Missing teacher initialization");
   const style = `<style>
@@ -71,11 +80,15 @@ export function previewTeacherHtml(html, writeEnabled = false) {
     #teacherApp .teacher-menu:not(:first-child),
     #teacherApp .tabs [data-tab]:not([data-tab="classes"]),
     #teacherApp #openAdministrative, #teacherApp .class-options-wrap,
-    #teacherApp #studentDashboardStats, #teacherApp #studentDashboardTabs,
-    #teacherApp #studentDashboardContent, #teacherApp .student-mini-stats,
+    #teacherApp #studentDashboardStats,
+    #teacherApp #studentDashboardTabs [data-student-tab]:not([data-student-tab="official"]),
+    #teacherApp .student-mini-stats,
     #teacherApp .student-summary-grid .summary-stat:not(:first-child) { display:none !important }
   </style>`;
   return html.replace("</head>", style + "</head>")
+    .replace("renderPedagogicalStudent('overview');", "renderPedagogicalStudent('official');")
+    .replace("const year=getSchoolState().active||'';", "const year=pedagogicalYearLabel();")
+    .replaceAll("D1 lecture seule :", "Google Sheets · test :")
     .replace(marker, `
     const label = document.getElementById('classesYearLabel');
     label.textContent = 'Chargement du classeur de test…';
@@ -85,6 +98,29 @@ export function previewTeacherHtml(html, writeEnabled = false) {
       if (!roster.ok || roster.source !== 'Google Sheets') throw new Error('Classeur de test indisponible');
       D1_PEDAGOGICAL_ROSTER = roster;
       renderClasses();
+      if (${studentEnabled} && roster.students.some(student => student.student_id === 'demo-mila') &&
+          !roster.evaluations.length) {
+        const initialize = document.createElement('button');
+        initialize.type = 'button';
+        initialize.className = 'secondary';
+        initialize.textContent = 'Préparer les trois dates fictives de Mila';
+        const feedback = document.createElement('p');
+        feedback.setAttribute('role','status');
+        document.getElementById('classesHomeView').append(initialize, feedback);
+        initialize.onclick = async () => {
+          initialize.disabled = true;
+          try {
+            const result = await fetch('/api/sheets-preview/evaluations', {
+              method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'
+            });
+            if (!result.ok) throw new Error('Dates non confirmées');
+            location.reload();
+          } catch {
+            feedback.textContent = 'Impossible de préparer les dates de test.';
+            initialize.disabled = false;
+          }
+        };
+      }
       if (${writeEnabled} && roster.classes.some(classroom => classroom.id === 'DEMO-2') &&
           !roster.students.some(student => student.student_id === 'demo-mila')) {
         const home = document.getElementById('classesHomeView');

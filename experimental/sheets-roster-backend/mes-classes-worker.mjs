@@ -1,3 +1,5 @@
+import { rows as evaluationRows, evaluationSheetId, evaluationTab, readEvaluations } from "../../functions/_lib/demo-evaluations.js";
+
 const spreadsheet = "https://sheets.googleapis.com/v4/spreadsheets/1CXktuHSUgLPTnM4X3lSbfQ0N_SP4GnzoRA6dfBPHUQ0";
 const rosterRange = "'TOPMATH_DEMO_CLASSES'!A1:E20";
 const columns = ["ID_CLASSE", "NOM_CLASSE", "PHASE", "PRENOM_FICTIF", "NOM_FICTIF"];
@@ -110,6 +112,39 @@ export async function addAtelierDemoStudent(env) {
     throw new Error("demo_class_missing");
   }
   if (!await readAddition(google, atelierAddition)) await addDemoStudent(google, atelierAddition);
+  return { ok: true };
+}
+
+export async function getEvaluations(google) {
+  const response = await readRange(google, "'" + evaluationTab + "'!A1:D4");
+  if (response.status === 400) return [];
+  if (!response.ok) throw new Error("Demo evaluations unavailable");
+  return readEvaluations((await response.json()).values);
+}
+
+export async function seedDemoEvaluations(env) {
+  if (env.DEMO_WRITE_ENABLED !== "true") throw new Error("demo_write_disabled");
+  const google = env.GOOGLE_SHEETS;
+  if (!await readAddition(google, atelierAddition)) throw new Error("demo_student_missing");
+  if ((await getEvaluations(google)).length) return { ok: true };
+  const response = await google.fetch(spreadsheet + ":batchUpdate", {
+    method: "POST",
+    redirect: "manual",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ requests: [
+      { addSheet: { properties: { title: evaluationTab, sheetId: evaluationSheetId } } },
+      { updateCells: {
+        start: { sheetId: evaluationSheetId, rowIndex: 0, columnIndex: 0 },
+        rows: evaluationRows.map(row => ({
+          values: row.map(stringValue => ({ userEnteredValue: { stringValue } })),
+        })),
+        fields: "userEnteredValue",
+      } },
+    ] }),
+  });
+  if ((!response.ok && response.status !== 400) || !(await getEvaluations(google)).length) {
+    throw new Error("Demo evaluations could not be verified");
+  }
   return { ok: true };
 }
 

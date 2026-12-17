@@ -5,6 +5,7 @@ import { onRequestGet as readSession } from "../functions/api/auth/session.js";
 import { onRequestPost as teacherLogin } from "../functions/api/auth/teacher-login.js";
 import { onRequestPost as logout } from "../functions/api/auth/logout.js";
 import { jsonResponse } from "../functions/_lib/auth.js";
+import { loginDemoStudent, readDemoStudent, previewStudentHtml } from "./sheets-student-preview.mjs";
 
 async function addAtelierStudent({ env }) {
   if (!env.TOPMATH_SHEETS_WRITE) {
@@ -22,12 +23,23 @@ async function addAtelierStudent({ env }) {
 const handlers = new Map([
   ["GET /api/pedagogy", readPedagogy],
   ["POST /api/sheets-preview/atelier-student", addAtelierStudent],
+  ["POST /api/sheets-preview/evaluations", async ({ env }) => {
+    try {
+      const result = await env.TOPMATH_SHEETS_WRITE.seedDemoEvaluations();
+      if (result?.ok !== true) throw new Error("Unconfirmed demo evaluations");
+      return jsonResponse({ ok: true });
+    } catch {
+      return jsonResponse({ ok: false, error: "Dates de test indisponibles." }, 502);
+    }
+  }],
+  ["POST /api/student-login", loginDemoStudent],
+  ["GET /api/student-profile", readDemoStudent],
   ["GET /api/auth/session", readSession],
   ["POST /api/auth/teacher-login", teacherLogin],
   ["POST /api/auth/logout", logout],
 ]);
 
-const styles = new Set(["/tech-premium.css", "/topmath-enseignant-theme.css"]);
+const styles = new Set(["/tech-premium.css", "/topmath-enseignant-theme.css", "/topmath-eleve-theme.css"]);
 
 export default {
   async fetch(request, env) {
@@ -47,6 +59,17 @@ export default {
     }
     if (styles.has(url.pathname) && request.method === "GET") {
       return env.ASSETS.fetch(request);
+    }
+    if (url.pathname === "/eleve" && request.method === "GET" && env.TOPMATH_SHEETS_STUDENT_HASH) {
+      try {
+        const page = await env.ASSETS.fetch(new Request(new URL("/eleve.html", url)));
+        if (!page.ok) return new Response("Aperçu élève indisponible.", { status: 503 });
+        return new Response(previewStudentHtml(await page.text()), {
+          headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+        });
+      } catch {
+        return new Response("Aperçu élève indisponible.", { status: 503 });
+      }
     }
     const action = handlers.get(request.method + " " + url.pathname);
     if (!action) return new Response("Page indisponible dans cet aperçu.", { status: 404 });

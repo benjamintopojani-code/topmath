@@ -13,7 +13,8 @@ const assets = "teacher-sheets-preview-assets";
 const account = "f4dc026fbbc55fa0ef74f5ef932c8fcf";
 const wrangler = "npx --yes wrangler@4.175.0";
 const site = "https://" + worker + ".benjamin-topojani.workers.dev";
-const update = process.argv.includes("--activer-ajout");
+const studentTest = process.argv.includes("--activer-parcours-eleve");
+const update = studentTest || process.argv.includes("--activer-ajout");
 
 function run(args, capture = false) {
   const result = spawnSync(wrangler + " " + args, {
@@ -75,6 +76,11 @@ async function main() {
   for (const file of ["tech-premium.css", "topmath-enseignant-theme.css"]) {
     copyFileSync(join(root, file), join(root, assets, file));
   }
+  if (studentTest) {
+    for (const file of ["eleve.html", "topmath-eleve-theme.css"]) {
+      copyFileSync(join(root, file), join(root, assets, file));
+    }
+  }
   const html = readFileSync(join(root, "enseignant.html"), "utf8");
   const seeds = /^const (SEED_STUDENTS|DEMO_EXERCISES)=.+;$/gm;
   if ([...html.matchAll(seeds)].length !== 2) throw new Error("Données de démonstration intégrées introuvables.");
@@ -101,20 +107,24 @@ async function main() {
 
   if (update) {
     run("deploy --config experimental/sheets-roster-backend/wrangler.jsonc");
+  }
+  if (update && !studentTest) {
     run("deploy --config " + configFile);
     console.log("Ouvre l’aperçu avec le même mot de passe enseignant : " + site + "/enseignant");
     return;
   }
 
   const password = randomBytes(10).toString("hex").match(/.{5}/g).join("-");
+  const studentCode = studentTest ? randomBytes(4).toString("hex").toUpperCase() : undefined;
   const salt = randomBytes(16);
   const iterations = 100000;
-  const hash = pbkdf2Sync(password, salt, iterations, 32, "sha256");
+  const hash = pbkdf2Sync(studentCode ?? password, salt, iterations, 32, "sha256");
+  const encoded = ["pbkdf2-sha256", iterations, salt.toString("base64url"), hash.toString("base64url")].join("$");
   const secretDir = mkdtempSync(join(tmpdir(), "topmath-apercu-secret-"));
   const secretFile = join(secretDir, "secrets.json");
   try {
-    writeFileSync(secretFile, JSON.stringify({
-      TOPMATH_TEACHER_PASSWORD_HASH: ["pbkdf2-sha256", iterations, salt.toString("base64url"), hash.toString("base64url")].join("$"),
+    writeFileSync(secretFile, JSON.stringify(studentTest ? { TOPMATH_SHEETS_STUDENT_HASH: encoded } : {
+      TOPMATH_TEACHER_PASSWORD_HASH: encoded,
       TOPMATH_SESSION_SECRET: randomBytes(32).toString("base64url"),
     }), { mode: 0o600 });
     // The local path can contain spaces. Pass it through the environment so CMD
@@ -126,8 +136,13 @@ async function main() {
     delete process.env.TOPMATH_PREVIEW_SECRETS_FILE;
     rmSync(secretDir, { recursive: true, force: true });
   }
-  await verifyDeployment(password);
   console.log("Lien enseignant : " + site + "/enseignant");
+  if (studentTest) {
+    console.log("Lien élève fictif : " + site + "/eleve");
+    console.log("Code élève fictif : " + studentCode);
+    return;
+  }
+  await verifyDeployment(password);
   console.log("Mot de passe de cet aperçu : " + password);
 }
 
