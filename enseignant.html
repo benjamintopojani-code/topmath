@@ -349,7 +349,7 @@
 <section id="open" class="panel"><div class="card"><h2>Ouvrir une évaluation</h2><p class="muted">Cette démo enregistre l’évaluation ouverte dans le navigateur. L’élève la verra dans son espace.</p><div class="selectbar"><div class="field"><label>Classe</label><select id="openClass"></select></div><div class="field"><label>Élève</label><select id="openStudent"><option value="ALL">Toute la classe</option></select></div><div class="field"><label>Compétence</label><select id="openComp"><option>G301 — Mesurer l’amplitude d’un angle inférieur à 180°</option><option>N303 — Calculer un quotient</option><option>S304 — Aire d’un carré</option></select></div></div><button id="openEvalBtn" class="success">Ouvrir l’évaluation</button><button id="closeEvalBtn" class="danger">Fermer les évaluations</button><div id="openMsg" class="muted" style="margin-top:10px"></div></div></section>
 <section id="students" class="panel"><div class="card">
   <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
-    <div><h2>Gestion des élèves</h2><p class="muted">Données enregistrées dans Cloudflare D1. La filière NORMAL / ÉCO est déterminée par la classe choisie.</p></div>
+    <div><h2>Gestion des élèves</h2><p id="studentDataSource" class="muted">La filière NORMAL / ÉCO est déterminée par la classe choisie.</p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button type="button" id="d1OpenArchives" class="secondary" aria-haspopup="dialog" aria-controls="d1Archives">Élèves archivés</button>
       <button id="d1AddStudentBtn" class="success">+ Ajouter un élève</button>
@@ -1310,6 +1310,7 @@ async function loadD1RosterForClasses(){
     const data=await response.json();
     if(!data?.ok)throw new Error(data?.error||'Réponse D1 invalide');
     D1_PEDAGOGICAL_ROSTER=data;
+    document.getElementById('studentDataSource').textContent='Source : '+schoolDataSource()+'. La filière NORMAL / ÉCO est déterminée par la classe choisie.';
     D1_PEDAGOGICAL_ERROR='';
     syncSchoolManagementFromD1();
     [tc,oc,ac].forEach(sel=>{if(sel)fillClassSelect(sel)});
@@ -1377,10 +1378,18 @@ function openPedagogicalStudent(id){
 document.getElementById('backToClassesHomeBtn').onclick=showClassesHome;
 document.getElementById('backToClassDashboardBtn').onclick=()=>openPedagogicalClass(selectedPedagogicalClass);
 
+function schoolDataSource(){
+  return D1_PEDAGOGICAL_ROSTER?.source==='Google Sheets'?'Google Sheets':'Cloudflare D1';
+}
+
+function schoolDataBadge(){
+  return D1_PEDAGOGICAL_ROSTER?(D1_PEDAGOGICAL_ROSTER.source==='Google Sheets'?'Google Sheets':'D1'):'';
+}
+
 function renderClasses(){
   const students=pedagogicalStudents(), classes=pedagogicalClasses(), yearLabel=pedagogicalYearLabel();
-  const source=D1_PEDAGOGICAL_ROSTER?'D1':(D1_PEDAGOGICAL_ERROR?'Local • D1 indisponible':'Local');
-  document.getElementById('activeYearBadge').textContent=yearLabel+(D1_PEDAGOGICAL_ROSTER?' • D1':'');
+  const source=schoolDataBadge()||(D1_PEDAGOGICAL_ERROR?'Local • base en ligne indisponible':'Local');
+  document.getElementById('activeYearBadge').textContent=yearLabel+(schoolDataBadge()?' • '+schoolDataBadge():'');
   document.getElementById('classesYearLabel').textContent='Année scolaire '+yearLabel+' — '+source;
   document.getElementById('classesGrid').innerHTML=classes.map((c,idx)=>{
     const list=Object.entries(students).filter(([id,s])=>s.class===c.name);
@@ -1401,7 +1410,7 @@ function renderClasses(){
         <div class="student-mini-stat"><b>${valid}</b><span>compétences validées</span></div>
         <div class="student-mini-stat"><b>${exercises}</b><span>exercices réalisés</span></div>
       </div>
-      ${D1_PEDAGOGICAL_ROSTER?'<div class="muted" style="margin-top:10px;font-size:12px">Synchronisé avec Cloudflare D1</div>':''}
+      ${D1_PEDAGOGICAL_ROSTER?'<div class="muted" style="margin-top:10px;font-size:12px">Synchronisé avec '+schoolDataSource()+'</div>':''}
     </div>`;
   }).join('')||'<p class="muted">Aucune classe pour cette année.</p>';
   document.querySelectorAll('[data-ped-class]').forEach(el=>el.onclick=e=>{
@@ -1458,7 +1467,7 @@ function renderPedagogicalClass(){
   const students=Object.entries(pedagogicalStudents()).filter(([id,s])=>s.class===selectedPedagogicalClass);
   document.getElementById('classDashboardTitle').textContent=cls.name;
   document.getElementById('classDashboardPhase').textContent=cls.phase;
-  document.getElementById('classDashboardYear').textContent=yearLabel+(D1_PEDAGOGICAL_ROSTER?' • D1':'');
+  document.getElementById('classDashboardYear').textContent=yearLabel+(schoolDataBadge()?' • '+schoolDataBadge():'');
 
   const totalValid=students.reduce((n,[id,s])=>n+studentProgressStats(s).valid,0);
   const totalProgress=students.reduce((n,[id,s])=>n+studentProgressStats(s).progress,0);
@@ -1491,7 +1500,7 @@ function renderPedagogicalStudent(tab='overview'){
   const ps=studentProgressStats(s),ex=getStudentExercises(selectedPedagogicalStudent),avg=avgExercisePct(selectedPedagogicalStudent);
   document.getElementById('studentDashboardName').textContent=s.first+' '+s.name;
   document.getElementById('studentDashboardMeta').textContent=s.class+' • '+s.phase;
-  document.getElementById('studentDashboardYear').textContent=yearLabel+(D1_PEDAGOGICAL_ROSTER?' • D1 lecture seule':'');
+  document.getElementById('studentDashboardYear').textContent=yearLabel+(schoolDataBadge()?' • '+schoolDataBadge():'');
   document.getElementById('studentDashboardStats').innerHTML=`
     <div class="summary-stat"><b>${ps.valid}</b><span>compétences validées</span></div>
     <div class="summary-stat"><b>${ps.progress}</b><span>compétences en cours</span></div>
@@ -1545,7 +1554,7 @@ function renderPedagogicalStudentContent(tab,s,id){
   }else if(tab==='official'){
     box.innerHTML=`<div class="card" style="box-shadow:none">
       <h3>Fiche officielle de compétences</h3>
-      <p class="muted">${s._d1ReadOnly?'<strong>D1 lecture seule :</strong> ':''}La fiche officielle reprend les dates officielles actuellement lues par Top’Math et choisit automatiquement le modèle ${officialTemplateKey(s)}.</p>
+      <p class="muted">${s._d1ReadOnly?'<strong>'+schoolDataSource()+' :</strong> ':''}La fiche officielle reprend les dates officielles actuellement lues par Top’Math et choisit automatiquement le modèle ${officialTemplateKey(s)}.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <button id="studentPreviewOfficial" class="primary">Voir la fiche officielle</button>
       </div>
@@ -1622,7 +1631,7 @@ function openCompetencyEditor(code){
       <input type="date" id="editEvalDate${i}" value="${frToInput(dates[i]||'')}">
       <button class="danger" data-cancel-pass="${i}" ${dates[i]?'':'disabled'}>Annuler cette évaluation</button>
     </div>`).join('');
-  document.getElementById('editCompetencyMsg').textContent=D1_PEDAGOGICAL_ROSTER?'Les modifications seront enregistrées dans Cloudflare D1. Une évaluation annulée reste dans l’historique mais ne compte plus pour la validation.':'Une évaluation annulée ne compte plus dans la validation de la compétence.';
+  document.getElementById('editCompetencyMsg').textContent=D1_PEDAGOGICAL_ROSTER?'Les modifications seront enregistrées dans '+schoolDataSource()+'. Une évaluation annulée reste dans l’historique mais ne compte plus pour la validation.':'Une évaluation annulée ne compte plus dans la validation de la compétence.';
   document.querySelectorAll('[data-cancel-pass]').forEach(b=>b.onclick=()=>{
     const i=Number(b.dataset.cancelPass);
     const input=document.getElementById('editEvalDate'+i);
@@ -2026,7 +2035,7 @@ function renderDueClass(){
   const students=Object.entries(D1_PEDAGOGICAL_ROSTER?Object.fromEntries(Object.entries(pedagogicalStudents()).filter(([id,s])=>s.class===selectedDueClass)):classStudents(selectedDueClass));
   document.getElementById('dueClassTitle').textContent=cls.name;
   document.getElementById('dueClassPhase').textContent=cls.phase;
-  document.getElementById('dueClassYear').textContent=D1_PEDAGOGICAL_ROSTER?pedagogicalYearLabel()+' • D1 lecture seule':st.active;
+  document.getElementById('dueClassYear').textContent=D1_PEDAGOGICAL_ROSTER?pedagogicalYearLabel()+' • '+schoolDataBadge():st.active;
 
   const all=students.flatMap(([id,s])=>dueForStudent(id,s));
   const overdue=all.filter(x=>x.status==='En retard').length;
@@ -2150,7 +2159,7 @@ async function renderAccess(){
   if(location.protocol==='file:'){renderAccessLocal();return;}
   const box=document.getElementById('accessList'),cls=selectedD1AccessClass();
   if(!cls){D1_ACCESS_STUDENTS=[];box.textContent=D1_PEDAGOGICAL_ERROR?'Impossible de charger les classes : '+D1_PEDAGOGICAL_ERROR:'La liste des classes D1 est en cours de chargement.';return;}
-  box.textContent='Chargement des codes depuis Cloudflare D1…';
+  box.textContent='Chargement des codes…';
   try{
     const response=await fetch('/api/student-access-codes?class_id='+encodeURIComponent(cls.id),{cache:'no-store'});
     const data=await response.json().catch(()=>({}));
@@ -2359,7 +2368,7 @@ async function deleteSchoolYear(yearLabel){
     'Êtes-vous sûr de vouloir supprimer définitivement l’année scolaire « '+yearLabel+' » ?\n\n'
     + classes+' classe'+(classes>1?'s':'')+' et '+pupils+' élève'+(pupils>1?'s':'')
     +' sont rattachés à cette année.\n\n'
-    +(isD1Year?'La suppression sera aussi effectuée dans Cloudflare D1 : les classes disparaîtront immédiatement de « Mes classes ».\n\n':'')
+    +(isD1Year? 'La suppression sera aussi effectuée dans '+schoolDataSource()+'. Les classes disparaîtront immédiatement de « Mes classes ».\n\n':'')
     +'Les fiches d’identité permanentes des élèves restent conservées.';
 
   if(!confirm(message))return;
@@ -2399,7 +2408,7 @@ function renderYearDetail(){
   const isActive=selectedYearForView===st.active;
   document.getElementById('yearDetailTitle').textContent=selectedYearForView;
   document.getElementById('yearDetailTitle').title=yearCalendarSummary(selectedYearForView);
-  document.getElementById('yearDetailStatus').textContent=isActive?(D1_PEDAGOGICAL_ROSTER?'Année active • D1':'Année active'):(year.archived?'Année archivée':'Année disponible');
+  document.getElementById('yearDetailStatus').textContent=isActive?(schoolDataBadge()?'Année active • '+schoolDataBadge():'Année active'):(year.archived?'Année archivée':'Année disponible');
   document.getElementById('yearDetailStatus').className='pill '+(isActive?'status-valid':'');
   document.getElementById('yearCalendarSummary').innerHTML=`<span class="schedule-chip">📆 ${yearCalendarSummary(selectedYearForView)}</span>`;
   const actions=document.getElementById('yearDetailActions');

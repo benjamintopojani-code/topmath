@@ -6,6 +6,10 @@ const fail = (error, status) => jsonResponse({ok:false,error}, status);
 
 export async function onRequestGet({env}) {
   try {
+    if (env.TOPMATH_SHEETS_ROSTER === '1') {
+      const { status, body } = await env.TOPMATH_SHEETS.readArchivedStudents();
+      return jsonResponse(body, status);
+    }
     const {results: students} = await env.DB.prepare(`
       SELECT e.id AS enrollment_id, s.first_name, s.last_name, c.name AS class_name,
              e.class_id, e.archived_at, y.label AS school_year, y.is_active
@@ -30,6 +34,14 @@ export async function onRequestPost({request,env}) {
     const body = await request.json().catch(() => null);
     const action = clean(body?.action);
     if (!['remove-from-class','archive','restore'].includes(action)) return fail('Action invalide.', 400);
+
+    if (env.TOPMATH_SHEETS_ROSTER === '1') {
+      const { status, body: result } = await env.TOPMATH_SHEETS.manageStudent(action, {
+        student_id: clean(body?.student_id), enrollment_id: clean(body?.enrollment_id),
+        class_id: clean(body?.class_id), confirmation: body?.confirmation,
+      });
+      return jsonResponse(result, status);
+    }
 
     const year = await db.prepare('SELECT id FROM school_years WHERE is_active=1 ORDER BY label DESC LIMIT 1').first();
     if (!year) return fail('Aucune année active.', 400);

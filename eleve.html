@@ -47,9 +47,22 @@ function currentStudent() {
   return null;
 }
 
+function studentProgress(progress){
+  const entries=[];
+  for(const [code,dates] of Object.entries(progress||{})){
+    if(!/^[A-Z][0-9]{3}$/.test(code)||!Array.isArray(dates)||dates.length!==3)continue;
+    const formatted=dates.map(value=>{
+      const match=typeof value==='string'?value.match(/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/):null;
+      return match?match[3]+'/'+match[2]+'/'+match[1].slice(2):'';
+    });
+    if(formatted.some(Boolean))entries.push([code,[formatted,formatted.every(Boolean)?'Validé':'En cours']]);
+  }
+  return Object.fromEntries(entries);
+}
+
 function enterStudentSpace(student){
   currentId=student.id;
-  currentStudentD1={id:student.id,first:student.first_name,name:student.last_name,class:student.class_name||'',phase:student.phase||'',schoolYear:student.school_year||'',progress:{},results:[]};
+  currentStudentD1={id:student.id,first:student.first_name,name:student.last_name,class:student.class_name||'',phase:student.phase||'',schoolYear:student.school_year||'',progress:studentProgress(student.progress),results:[]};
   document.getElementById('login').style.display='none';document.getElementById('space').style.display='block';document.getElementById('logout').style.display='inline-flex';render();
 }
 async function restoreStudentSession(){
@@ -86,7 +99,15 @@ async function login() {
       return;
     }
 
-  enterStudentSpace(data.student);
+    enterStudentSpace(data.student);
+    const profileResponse=await fetch('/api/student-profile',{cache:'no-store'}).catch(()=>null);
+    if(profileResponse?.ok&&currentId===data.student.id){
+      const profile=await profileResponse.json().catch(()=>null);
+      if(profile?.ok&&profile.student?.id===currentId){
+        currentStudentD1.progress=studentProgress(profile.student.progress);
+        render();
+      }
+    }
 
   } catch (error) {
     console.error('Erreur de connexion :', error);

@@ -24,6 +24,15 @@ export async function onRequestPost(context) {
     if (!firstName || !lastName || !classId) return Response.json({ok:false,error:'Prénom, nom et classe sont obligatoires'}, {status:400});
     if (!validIsoDate(birthDate)) return Response.json({ok:false,error:'Date de naissance invalide'}, {status:400});
 
+    if (context.env.TOPMATH_SHEETS_ROSTER === '1') {
+      const { status, body: result } = await context.env.TOPMATH_SHEETS.manageStudent('save', {
+        student_id: studentId, first_name: firstName, last_name: lastName, birth_date: birthDate || null,
+        class_id: classId, phase, sector: sector || null, professional_group: professionalGroup || null,
+        job: job || null,
+      });
+      return Response.json(result, { status });
+    }
+
     const schoolYear = await db.prepare(`SELECT id FROM school_years WHERE is_active=1 ORDER BY label DESC LIMIT 1`).first();
     if (!schoolYear) return Response.json({ok:false,error:'Aucune année scolaire active'}, {status:400});
     const cls = await db.prepare(`SELECT id, track, phase FROM classes WHERE id=? AND school_year_id=?`).bind(classId, schoolYear.id).first();

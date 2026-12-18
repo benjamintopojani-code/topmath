@@ -1,4 +1,3 @@
-
 import {readSession,jsonResponse} from '../_lib/auth.js';
 const err=(message,status=400)=>jsonResponse({ok:false,error:message},status);
 const isoWeek=s=>/^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -28,9 +27,13 @@ export async function onRequestGet({request,env}){
  try{
   if(!await authorized(request,env))return err('Connexion enseignant requise.',401);
   if(!env.DB)return err('Base D1 indisponible.',503);
-  await initialize(env.DB);
   const u=new URL(request.url),classId=u.searchParams.get('class_id');
   if(!classId)return err('Classe manquante.');
+  if (env.TOPMATH_SHEETS_ROSTER === '1') {
+    const { status, body } = await env.TOPMATH_SHEETS.readTitulariat(classId);
+    return jsonResponse(body, status);
+  }
+  await initialize(env.DB);
   const cls=await selectedClass(env.DB,classId);
   if(!cls)return err('Classe indisponible.',404);
   const {results:records}=await env.DB.prepare(`SELECT week_start,student_id,completed,signed,absent,points,updated_at
@@ -50,6 +53,26 @@ export async function onRequestPost({request,env}){
   const body=await request.json().catch(()=>null);
   if(!body||!isoWeek(body.week)||typeof body.class_id!=='string')return err('Données invalides.');
   if(new Date(body.week+'T12:00:00Z').getUTCDay()!==1)return err('La semaine doit commencer un lundi.');
+  if (env.TOPMATH_SHEETS_ROSTER === '1') {
+    const input = { action: body.action, class_id: body.class_id, week: body.week };
+    if (body.action === 'journal') {
+      if (!body.content || typeof body.content !== 'object' || Array.isArray(body.content)) return err('Journal invalide.');
+      input.serialized = JSON.stringify(body.content);
+      if (input.serialized.length > 150000) return err('Journal trop volumineux.');
+    } else if (body.action === 'entry') {
+      input.student_id = String(body.student_id || '');
+      if (!input.student_id) return err('Élève manquant.');
+      input.points = Number(body.points);
+      if (!Number.isInteger(input.points) || input.points > 0 || input.points < -5000) return err('Points invalides.');
+      input.absent = body.absent === true ? 1 : 0;
+      input.completed = input.absent ? null : body.completed === true ? 'V' : body.completed === false ? 'X' : null;
+      input.signed = input.absent ? null : body.signed === true ? 'V' : body.signed === false ? 'X' : null;
+    } else {
+      return err('Action inconnue.');
+    }
+    const { status, body: result } = await env.TOPMATH_SHEETS.saveTitulariat(input);
+    return jsonResponse(result, status);
+  }
   const cls=await selectedClass(env.DB,body.class_id);if(!cls)return err('Classe introuvable.',404);
   await initialize(env.DB);
   if(body.action==='journal'){
@@ -84,3 +107,4 @@ export async function onRequestPost({request,env}){
   return err('Action inconnue.');
  }catch(e){console.error('Titulariat POST',e);return err('Enregistrement impossible.',500);}
 }
+

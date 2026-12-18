@@ -17,6 +17,13 @@ export async function onRequestPost(context) {
       return Response.json({ ok:false, error:'Date invalide' }, { status:400 });
     }
 
+    if (context.env.TOPMATH_SHEETS_ROSTER === '1') {
+      const { status, body: result } = await context.env.TOPMATH_SHEETS.manageStudent('birth', {
+        student_id: studentId, birth_date: birthDate,
+      });
+      return Response.json(result, { status });
+    }
+
     const existing = await db.prepare('SELECT id FROM students WHERE id = ?').bind(studentId).first();
     if (!existing) return Response.json({ ok:false, error:'Élève introuvable' }, { status:404 });
 

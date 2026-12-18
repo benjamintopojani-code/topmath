@@ -5,6 +5,11 @@ export async function onRequestPost(context){
     const db=context.env.DB;
     if(!db) return Response.json({ok:false,error:'Binding DB absent'},{status:500});
     const body=await context.request.json().catch(()=>null);
+    if (context.env.TOPMATH_SHEETS_ROSTER === '1') {
+      const { status, body: result } = await context.env.TOPMATH_SHEETS.manageClass(body);
+      return Response.json(result, { status });
+    }
+
     const action=clean(body?.action);
     const year=await db.prepare(`SELECT id,label FROM school_years WHERE is_active=1 ORDER BY created_at DESC, label DESC LIMIT 1`).first();
     if(!year) return Response.json({ok:false,error:'Aucune année scolaire active'},{status:400});

@@ -22,6 +22,10 @@ async function ensureOfficialCompetencies(db) {
 
 export async function onRequestGet(context) {
   try {
+    if (context.env.TOPMATH_SHEETS_ROSTER === '1') {
+      return Response.json(await context.env.TOPMATH_SHEETS.readPedagogy());
+    }
+
     const db = context.env.DB;
     if (!db) return Response.json({ ok:false, error:'Binding DB absent' }, { status:500 });
 

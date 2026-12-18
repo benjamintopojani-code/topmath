@@ -15,6 +15,13 @@ export async function onRequestPost(context){
     if(!db) return Response.json({ok:false,error:'Binding DB absent'},{status:500});
     const body=await context.request.json().catch(()=>null);
     const action=clean(body?.action);
+    if (context.env.TOPMATH_SHEETS_ROSTER === '1') {
+      const { status, body: result } = await context.env.TOPMATH_SHEETS.manageSchoolYear({
+        action, year_id: clean(body?.year_id), label: clean(body?.label),
+      });
+      return Response.json(result, { status });
+    }
+
 
     if(action==='create'){
       const baseLabel=clean(body?.label);

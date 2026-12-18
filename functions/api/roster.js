@@ -1,5 +1,9 @@
 export async function onRequestGet(context) {
   try {
+    if (context.env.TOPMATH_SHEETS_ROSTER === '1') {
+      return Response.json(await context.env.TOPMATH_SHEETS.readTeacherRoster());
+    }
+
     const year = await context.env.DB.prepare(`
       SELECT id, label
       FROM school_years

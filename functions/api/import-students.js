@@ -1,15 +1,5 @@
-function clean(value){ return String(value ?? '').trim(); }
-function normalize(value){
-  return clean(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
-}
-function normalizePhase(value){
-  const m=clean(value).match(/([123])/);
-  return m ? `Phase ${m[1]}` : 'Phase 1';
-}
-function inferTrack(name){
-  const n=normalize(name);
-  return /\beco\b|economie|travaux\s*bureau|travaux\s*magasin|bureau|magasin/.test(n) ? 'ECO' : 'NORMAL';
-}
+import { clean, normalize, normalizePhase, inferTrack } from '../_lib/import-students.js';
+
 function makeAccessCode(used){
   const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   for(let tries=0; tries<100; tries++){
@@ -30,6 +20,13 @@ export async function onRequestPost(context){
     const requestedTracks=body?.class_tracks && typeof body.class_tracks==='object' ? body.class_tracks : {};
     if(!rows.length) return Response.json({ok:false,error:'Aucun élève à importer'},{status:400});
     if(rows.length>1000) return Response.json({ok:false,error:'Maximum 1000 élèves par import'},{status:400});
+
+    if (context.env.TOPMATH_SHEETS_ROSTER === '1') {
+      const { status, body: result } = await context.env.TOPMATH_SHEETS.importStudents({
+        rows, class_tracks: requestedTracks, year_label: body?.year_label,
+      });
+      return Response.json(result, { status });
+    }
 
     let year=await db.prepare(`SELECT id,label FROM school_years WHERE is_active=1 ORDER BY created_at DESC, label DESC LIMIT 1`).first();
     let createdYear=false;

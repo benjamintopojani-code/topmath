@@ -23,6 +23,13 @@ export async function onRequestPost(context) {
       }
     }
 
+    if (context.env.TOPMATH_SHEETS_ROSTER === '1') {
+      const { status, error, ...result } = await context.env.TOPMATH_SHEETS.editEvaluation(
+        studentId, competencyCode, dates,
+      );
+      return Response.json(error ? { ok: false, error } : { ok: true, ...result }, { status });
+    }
+
     const enrollment = await db.prepare(`
       SELECT e.school_year_id, e.phase, c.track
       FROM enrollments e
